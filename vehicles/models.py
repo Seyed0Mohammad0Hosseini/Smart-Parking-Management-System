@@ -1,0 +1,33 @@
+from django.db import models
+from django.conf import settings
+
+# ======================================================
+#  VEHICLES 
+# ======================================================
+class Vehicle(models.Model):
+    VEHICLE_TYPES = [
+        ('CAR', 'Car'),
+        ('MOTORCYCLE', 'Motorcycle'),
+        ('TRUCK', 'Truck'),
+    ]
+
+    vehicle_id = models.AutoField(primary_key=True)
+    
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, 
+        on_delete=models.CASCADE, 
+        db_column='customer_id',
+        related_name='vehicles'
+    )
+    plate_number = models.CharField(max_length=20, unique=True, help_text='شماره پلاک خودرو')
+    vehicle_type = models.CharField(max_length=20, choices=VEHICLE_TYPES, default='CAR')
+    color = models.CharField(max_length=30, null=True, blank=True)
+    brand = models.CharField(max_length=50, null=True, blank=True)
+    is_default = models.BooleanField(default=False, help_text='خودرو پیش‌فرض برای رزرو')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'vehicles'
+
+    def __str__(self):
+        return f"{self.plate_number} (Customer ID: {self.customer_id})"

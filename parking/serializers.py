@@ -1,0 +1,97 @@
+from rest_framework import serializers
+from django.utils import timezone
+from .models import Parking, Slot, PricingRule, Reservation
+from math import ceil
+
+# ======================================================
+# SERIALIZERS 
+# ======================================================
+class ParkingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Parking
+        fields = '__all__'
+
+
+class SlotSerializer(serializers.ModelSerializer):
+    parking_name = serializers.ReadOnlyField(source='parking.parking_name')
+
+    class Meta:
+        model = Slot
+        fields = ['slot_id', 'parking', 'parking_name', 'slot_number', 'zone_name', 'status', 'slot_type']
+
+
+# ======================================================
+# SERIALIZER 
+# ======================================================
+class ReservationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Reservation
+        fields = [
+            'reservation_id', 'customer', 'vehicle', 'slot', 
+            'start_time', 'end_time', 'status', 
+            'total_price', 'discount_amount', 'final_price'
+        ]
+        read_only_fields = ['total_price', 'discount_amount', 'final_price', 'status']
+
+    def validate(self, attrs):
+        """
+        اعتبارسنجی کلی بازه زمانی و بررسی عدم تداخل رزرو جایگاه
+        """
+        start_time = attrs.get('start_time')
+        end_time = attrs.get('end_time')
+        slot = attrs.get('slot')
+
+        if start_time >= end_time:
+            raise serializers.ValidationError({
+                "end_time": "زمان پایان رزرو باید بعد از زمان شروع باشد."
+            })
+
+        if start_time < timezone.now():
+            raise serializers.ValidationError({
+                "start_time": "نمی‌توانید برای زمان گذشته رزرو ثبت کنید."
+            })
+
+        overlapping_reservations = Reservation.objects.filter(
+            slot=slot,
+            status__in=['PENDING', 'CONFIRMED', 'ACTIVE'], 
+            start_time__lt=end_time,
+            end_time__gt=start_time
+        )
+
+        if self.instance:
+            overlapping_reservations = overlapping_reservations.exclude(pk=self.instance.pk)
+
+        if overlapping_reservations.exists():
+            raise serializers.ValidationError({
+                "slot": "این جایگاه پارک در بازه زمانی انتخاب شده، قبلاً رزرو شده است."
+            })
+
+        return attrs
+
+    def create(self, validated_data):
+        """
+        محاسبه اتوماتیک قیمت بر اساس قوانین قیمت‌گذاری (PricingRule) پارکینگ مربوطه
+        """
+        slot = validated_data['slot']
+        start_time = validated_data['start_time']
+        end_time = validated_data['end_time']
+        
+        duration = end_time - start_time
+        duration_hours = max(1, ceil(duration.total_seconds() / 3600.0))
+        
+        pricing_rule = PricingRule.objects.filter(
+            parking=slot.parking, 
+            is_active=True
+        ).first()
+        
+        if pricing_rule:
+            base_price = pricing_rule.price_per_hour * duration_hours
+            total_price = base_price * pricing_rule.peak_factor
+        else:
+            total_price = duration_hours * 50000.0 
+            
+        validated_data['total_price'] = total_price
+        validated_data['final_price'] = total_price 
+        validated_data['status'] = 'PENDING'
+        
+        return super().create(validated_data)
