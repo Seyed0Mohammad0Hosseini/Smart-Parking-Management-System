@@ -10,12 +10,8 @@ from .models import Role, CustomerProfile, ManagerProfile, OperatorProfile
 User = get_user_model()
 
 # ======================================================
-
 # REGISTER CUSTOMER
-
 # ======================================================
-
-
 class RegisterCustomerSerializer(serializers.ModelSerializer):
 
     password = serializers.CharField(
@@ -57,14 +53,9 @@ class RegisterCustomerSerializer(serializers.ModelSerializer):
 
         return user
 
-
 # ======================================================
-
 # CREATE MANAGER
-
 # ======================================================
-
-
 class CreateManagerSerializer(serializers.ModelSerializer):
 
     password = serializers.CharField(write_only=True, validators=[validate_password])
@@ -94,14 +85,9 @@ class CreateManagerSerializer(serializers.ModelSerializer):
 
         return user
 
-
 # ======================================================
-
 # CREATE OPERATOR
-
 # ======================================================
-
-
 class CreateOperatorSerializer(serializers.ModelSerializer):
 
     password = serializers.CharField(write_only=True, validators=[validate_password])
@@ -131,14 +117,9 @@ class CreateOperatorSerializer(serializers.ModelSerializer):
 
         return user
 
-
 # ======================================================
-
 # USER PROFILE
-
 # ======================================================
-
-
 class UserProfileSerializer(serializers.ModelSerializer):
 
     role = serializers.CharField(source="role.role_name", read_only=True)
@@ -147,14 +128,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
         model = User
         fields = ["user_id", "username", "email", "phone_number", "role", "created_at"]
 
-
 # ======================================================
-
 # CUSTOM JWT LOGIN
-
 # ======================================================
-
-
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     @classmethod
@@ -180,3 +156,75 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         }
 
         return data
+
+# ======================================================
+# UPDATE USER PROFILE
+# ======================================================
+class UpdateUserProfileSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(
+        write_only=True, required=False, validators=[validate_password]
+    )
+
+    class Meta:
+        model = User
+        fields = [
+            "first_name",
+            "last_name",
+            "username",
+            "email",
+            "phone_number",
+            "password",
+        ]
+        extra_kwargs = {
+            "first_name": {"required": False, "allow_blank": True},
+            "last_name": {"required": False, "allow_blank": True},
+            "username": {"required": False},
+            "email": {"required": False},
+            "phone_number": {"required": False},
+        }
+
+    def validate_username(self, value):
+        if (
+            User.objects.filter(username=value)
+            .exclude(user_id=self.instance.user_id)
+            .exists()
+        ):
+            raise serializers.ValidationError(
+                "این نام کاربری توسط کاربر دیگری انتخاب شده است."
+            )
+        return value
+
+    def validate_email(self, value):
+        if (
+            User.objects.filter(email=value)
+            .exclude(user_id=self.instance.user_id)
+            .exists()
+        ):
+            raise serializers.ValidationError(
+                "این ایمیل توسط کاربر دیگری انتخاب شده است."
+            )
+        return value
+
+    def validate_phone_number(self, value):
+        if (
+            User.objects.filter(phone_number=value)
+            .exclude(user_id=self.instance.user_id)
+            .exists()
+        ):
+            raise serializers.ValidationError(
+                "این شماره تلفن توسط کاربر دیگری انتخاب شده است."
+            )
+        return value
+
+    def update(self, instance, validated_data):
+        password = validated_data.pop("password", None)
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+
+        if password:
+            instance.set_password(password)
+
+        instance.save()
+        return instance
+

@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 
@@ -19,17 +20,14 @@ from .serializers import (
     CreateOperatorSerializer,
     UserProfileSerializer,
     CustomTokenObtainPairSerializer,
+    UpdateUserProfileSerializer
 )
 
 from .permissions import IsAdmin, IsManager, IsOperator, IsCustomer, IsAdminOrManager
 
 # ======================================================
-
 # CUSTOMER REGISTER
-
 # ======================================================
-
-
 class RegisterCustomerView(CreateAPIView):
 
     serializer_class = RegisterCustomerSerializer
@@ -52,26 +50,16 @@ class RegisterCustomerView(CreateAPIView):
             status=status.HTTP_201_CREATED,
         )
 
-
 # ======================================================
-
 # LOGIN
-
 # ======================================================
-
-
 class CustomTokenObtainPairView(TokenObtainPairView):
 
     serializer_class = CustomTokenObtainPairSerializer
 
-
 # ======================================================
-
 # PROFILE
-
 # ======================================================
-
-
 class ProfileView(APIView):
 
     permission_classes = [IsAuthenticated]
@@ -81,48 +69,45 @@ class ProfileView(APIView):
         serializer = UserProfileSerializer(request.user)
 
         return Response(serializer.data)
-
+    
+    @extend_schema(request=UpdateUserProfileSerializer)
+    def patch(self, request):
+        serializer = UpdateUserProfileSerializer(
+            request.user, data=request.data, partial=True
+        )
+        
+        serializer.is_valid(raise_exception=True)
+        
+        serializer.save()
+        
+        return Response(
+            {
+                "status": "success",
+                "message": "پروفایل شما با موفقیت بروزرسانی شد.",
+                "data": UserProfileSerializer(request.user).data
+            },
+            status=status.HTTP_200_OK
+        )
 
 # ======================================================
-
 # CREATE MANAGER
-
 # ONLY ADMIN
-
 # ======================================================
-
-
 class CreateManagerView(CreateAPIView):
 
     serializer_class = CreateManagerSerializer
 
     permission_classes = [IsAuthenticated, IsAdmin]
 
-
 # ======================================================
-
 # CREATE OPERATOR
-
 # ONLY MANAGER
-
 # ======================================================
-
-
 class CreateOperatorView(CreateAPIView):
 
     serializer_class = CreateOperatorSerializer
 
     permission_classes = [IsAuthenticated, IsAdminOrManager]
-
-
-# ======================================================
-
-# DELETE ANY USER
-
-# ONLY ADMIN
-
-# ======================================================
-
 
 # ======================================================
 # DELETE ANY USER
@@ -144,7 +129,6 @@ class DeleteUserView(DestroyAPIView):
 
         username = user.username
 
-        # اجرای حذف فیزیکی دیتابیس
         self.perform_destroy(user)
 
         return Response(
@@ -152,16 +136,10 @@ class DeleteUserView(DestroyAPIView):
             status=status.HTTP_200_OK,
         )
 
-
 # ======================================================
-
 # DELETE OWN ACCOUNT
-
 # CUSTOMER / MANAGER / OPERATOR
-
 # ======================================================
-
-
 class DeleteOwnAccountView(APIView):
 
     permission_classes = [IsAuthenticated]
@@ -172,14 +150,9 @@ class DeleteOwnAccountView(APIView):
 
         return Response({"status": "success", "message": "حساب کاربری شما حذف شد."})
 
-
 # ======================================================
-
 # TEST DASHBOARDS
-
 # ======================================================
-
-
 class ManagerDashboardView(APIView):
 
     permission_classes = [IsAuthenticated, IsManager]
@@ -189,7 +162,6 @@ class ManagerDashboardView(APIView):
         return Response(
             {"status": "success", "message": f"Welcome Manager {request.user.username}"}
         )
-
 
 class OperatorPanelView(APIView):
 
@@ -204,7 +176,6 @@ class OperatorPanelView(APIView):
             }
         )
 
-
 class CustomerPanelView(APIView):
 
     permission_classes = [IsAuthenticated, IsCustomer]
@@ -214,3 +185,5 @@ class CustomerPanelView(APIView):
         return Response(
             {"status": "success", "message": f"Welcome {request.user.username}"}
         )
+
+ 
