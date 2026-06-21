@@ -1,5 +1,6 @@
 from rest_framework.permissions import BasePermission
 
+
 # ======================================================
 # ADMIN
 # ======================================================
@@ -8,10 +9,11 @@ class IsAdmin(BasePermission):
 
     def has_permission(self, request, view):
         return (
-            request.user and 
-            request.user.is_authenticated and
-            getattr(request.user.role, 'role_name', None) == "ADMIN"
+            request.user
+            and request.user.is_authenticated
+            and getattr(request.user.role, "role_name", None) == "ADMIN"
         )
+
 
 # ======================================================
 # MANAGER
@@ -21,10 +23,11 @@ class IsManager(BasePermission):
 
     def has_permission(self, request, view):
         return (
-            request.user and 
-            request.user.is_authenticated and
-            getattr(request.user.role, 'role_name', None) == "MANAGER"
+            request.user
+            and request.user.is_authenticated
+            and getattr(request.user.role, "role_name", None) == "MANAGER"
         )
+
 
 # ======================================================
 # OPERATOR
@@ -34,10 +37,11 @@ class IsOperator(BasePermission):
 
     def has_permission(self, request, view):
         return (
-            request.user and 
-            request.user.is_authenticated and
-            getattr(request.user.role, 'role_name', None) == "OPERATOR"
+            request.user
+            and request.user.is_authenticated
+            and getattr(request.user.role, "role_name", None) == "OPERATOR"
         )
+
 
 # ======================================================
 # CUSTOMER
@@ -47,10 +51,11 @@ class IsCustomer(BasePermission):
 
     def has_permission(self, request, view):
         return (
-            request.user and 
-            request.user.is_authenticated and
-            getattr(request.user.role, 'role_name', None) == "CUSTOMER"
+            request.user
+            and request.user.is_authenticated
+            and getattr(request.user.role, "role_name", None) == "CUSTOMER"
         )
+
 
 # ======================================================
 # ADMIN OR MANAGER
@@ -60,10 +65,11 @@ class IsAdminOrManager(BasePermission):
 
     def has_permission(self, request, view):
         return (
-            request.user and 
-            request.user.is_authenticated and
-            getattr(request.user.role, 'role_name', None) in ["ADMIN", "MANAGER"]
+            request.user
+            and request.user.is_authenticated
+            and getattr(request.user.role, "role_name", None) in ["ADMIN", "MANAGER"]
         )
+
 
 # ======================================================
 # MANAGER OR OPERATOR
@@ -73,7 +79,7 @@ class IsManagerOrOperator(BasePermission):
 
     def has_permission(self, request, view):
         return (
-            request.user and 
-            request.user.is_authenticated and
-            getattr(request.user.role, 'role_name', None) in ["MANAGER", "OPERATOR"]
+            request.user
+            and request.user.is_authenticated
+            and getattr(request.user.role, "role_name", None) in ["MANAGER", "OPERATOR"]
         )

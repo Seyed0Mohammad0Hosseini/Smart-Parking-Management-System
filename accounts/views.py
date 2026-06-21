@@ -1,21 +1,13 @@
 from rest_framework import status
 from rest_framework.response import Response
 
-from rest_framework.generics import (
-CreateAPIView,
-DestroyAPIView
-)
+from rest_framework.generics import CreateAPIView, DestroyAPIView
 
 from rest_framework.views import APIView
 
-from rest_framework.permissions import (
-AllowAny,
-IsAuthenticated
-)
+from rest_framework.permissions import AllowAny, IsAuthenticated
 
-from rest_framework_simplejwt.views import (
-TokenObtainPairView
-)
+from rest_framework_simplejwt.views import TokenObtainPairView
 
 from django.shortcuts import get_object_or_404
 
@@ -26,16 +18,10 @@ from .serializers import (
     CreateManagerSerializer,
     CreateOperatorSerializer,
     UserProfileSerializer,
-    CustomTokenObtainPairSerializer
+    CustomTokenObtainPairSerializer,
 )
 
-from .permissions import (
-    IsAdmin,
-    IsManager,
-    IsOperator,
-    IsCustomer,
-    IsAdminOrManager
-    )
+from .permissions import IsAdmin, IsManager, IsOperator, IsCustomer, IsAdminOrManager
 
 # ======================================================
 
@@ -43,33 +29,27 @@ from .permissions import (
 
 # ======================================================
 
-class RegisterCustomerView(CreateAPIView):
 
+class RegisterCustomerView(CreateAPIView):
 
     serializer_class = RegisterCustomerSerializer
     permission_classes = [AllowAny]
 
     def create(self, request, *args, **kwargs):
 
-        serializer = self.get_serializer(
-            data=request.data
-        )
+        serializer = self.get_serializer(data=request.data)
 
-        serializer.is_valid(
-            raise_exception=True
-        )
+        serializer.is_valid(raise_exception=True)
 
-        self.perform_create(
-            serializer
-        )
+        self.perform_create(serializer)
 
         return Response(
             {
                 "status": "success",
                 "message": "ثبت نام با موفقیت انجام شد.",
-                "data": serializer.data
+                "data": serializer.data,
             },
-            status=status.HTTP_201_CREATED
+            status=status.HTTP_201_CREATED,
         )
 
 
@@ -79,14 +59,10 @@ class RegisterCustomerView(CreateAPIView):
 
 # ======================================================
 
-class CustomTokenObtainPairView(
-TokenObtainPairView
-):
 
+class CustomTokenObtainPairView(TokenObtainPairView):
 
-    serializer_class = (
-        CustomTokenObtainPairSerializer
-    )
+    serializer_class = CustomTokenObtainPairSerializer
 
 
 # ======================================================
@@ -95,22 +71,16 @@ TokenObtainPairView
 
 # ======================================================
 
+
 class ProfileView(APIView):
 
-
-    permission_classes = [
-        IsAuthenticated
-    ]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request):
 
-        serializer = UserProfileSerializer(
-            request.user
-        )
+        serializer = UserProfileSerializer(request.user)
 
-        return Response(
-            serializer.data
-        )
+        return Response(serializer.data)
 
 
 # ======================================================
@@ -121,19 +91,12 @@ class ProfileView(APIView):
 
 # ======================================================
 
-class CreateManagerView(
-CreateAPIView
-):
 
+class CreateManagerView(CreateAPIView):
 
-    serializer_class = (
-        CreateManagerSerializer
-    )
+    serializer_class = CreateManagerSerializer
 
-    permission_classes = [
-        IsAuthenticated,
-        IsAdmin
-    ]
+    permission_classes = [IsAuthenticated, IsAdmin]
 
 
 # ======================================================
@@ -144,19 +107,12 @@ CreateAPIView
 
 # ======================================================
 
-class CreateOperatorView(
-CreateAPIView
-):
 
+class CreateOperatorView(CreateAPIView):
 
-    serializer_class = (
-        CreateOperatorSerializer
-    )
+    serializer_class = CreateOperatorSerializer
 
-    permission_classes = [
-        IsAuthenticated,
-        IsAdminOrManager
-    ]
+    permission_classes = [IsAuthenticated, IsAdminOrManager]
 
 
 # ======================================================
@@ -166,6 +122,7 @@ CreateAPIView
 # ONLY ADMIN
 
 # ======================================================
+
 
 # ======================================================
 # DELETE ANY USER
@@ -174,32 +131,27 @@ CreateAPIView
 class DeleteUserView(DestroyAPIView):
     queryset = User.objects.all()
     permission_classes = [IsAuthenticated, IsAdmin]
-    lookup_field = "user_id"  
+    lookup_field = "user_id"
 
     def destroy(self, request, *args, **kwargs):
         user = self.get_object()
 
         if user.user_id == request.user.user_id:
             return Response(
-                {
-                    "status": "error",
-                    "message": "ادمین نمی‌تواند حساب خودش را حذف کند."
-                },
-                status=status.HTTP_400_BAD_REQUEST
+                {"status": "error", "message": "ادمین نمی‌تواند حساب خودش را حذف کند."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         username = user.username
-        
+
         # اجرای حذف فیزیکی دیتابیس
         self.perform_destroy(user)
 
         return Response(
-            {
-                "status": "success",
-                "message": f"کاربر {username} با موفقیت حذف شد."
-            },
-            status=status.HTTP_200_OK
+            {"status": "success", "message": f"کاربر {username} با موفقیت حذف شد."},
+            status=status.HTTP_200_OK,
         )
+
 
 # ======================================================
 
@@ -209,25 +161,16 @@ class DeleteUserView(DestroyAPIView):
 
 # ======================================================
 
-class DeleteOwnAccountView(
-APIView
-):
 
+class DeleteOwnAccountView(APIView):
 
-    permission_classes = [
-        IsAuthenticated
-    ]
+    permission_classes = [IsAuthenticated]
 
     def delete(self, request):
 
         request.user.delete()
 
-        return Response(
-            {
-                "status": "success",
-                "message": "حساب کاربری شما حذف شد."
-            }
-        )
+        return Response({"status": "success", "message": "حساب کاربری شما حذف شد."})
 
 
 # ======================================================
@@ -236,64 +179,38 @@ APIView
 
 # ======================================================
 
-class ManagerDashboardView(
-APIView
-):
+
+class ManagerDashboardView(APIView):
+
+    permission_classes = [IsAuthenticated, IsManager]
+
+    def get(self, request):
+
+        return Response(
+            {"status": "success", "message": f"Welcome Manager {request.user.username}"}
+        )
 
 
-    permission_classes = [
-        IsAuthenticated,
-        IsManager
-    ]
+class OperatorPanelView(APIView):
+
+    permission_classes = [IsAuthenticated, IsOperator]
 
     def get(self, request):
 
         return Response(
             {
                 "status": "success",
-                "message":
-                f"Welcome Manager {request.user.username}"
+                "message": f"Welcome Operator {request.user.username}",
             }
         )
 
 
-class OperatorPanelView(
-APIView
-):
+class CustomerPanelView(APIView):
 
-
-    permission_classes = [
-        IsAuthenticated,
-        IsOperator
-    ]
+    permission_classes = [IsAuthenticated, IsCustomer]
 
     def get(self, request):
 
         return Response(
-            {
-                "status": "success",
-                "message":
-                f"Welcome Operator {request.user.username}"
-            }
-        )
-
-
-class CustomerPanelView(
-APIView
-):
-
-
-    permission_classes = [
-        IsAuthenticated,
-        IsCustomer
-    ]
-
-    def get(self, request):
-
-        return Response(
-            {
-                "status": "success",
-                "message":
-                f"Welcome {request.user.username}"
-            }
+            {"status": "success", "message": f"Welcome {request.user.username}"}
         )
