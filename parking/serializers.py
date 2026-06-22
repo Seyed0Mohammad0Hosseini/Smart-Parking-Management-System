@@ -95,3 +95,18 @@ class ReservationSerializer(serializers.ModelSerializer):
         validated_data['status'] = 'PENDING'
         
         return super().create(validated_data)
+
+
+# ======================================================
+# SERIALIZERS 
+# ======================================================
+class NearbyParkingSerializer(serializers.ModelSerializer):
+    distance_km = serializers.FloatField(read_only=True)
+
+    class Meta:
+        model = Parking
+        fields = [
+            'parking_id', 'parking_name', 'address',
+            'latitude', 'longitude', 'total_capacity',
+            'is_open', 'distance_km',
+        ]
