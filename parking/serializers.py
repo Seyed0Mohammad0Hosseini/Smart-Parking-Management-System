@@ -9,8 +9,19 @@ from math import ceil
 class ParkingSerializer(serializers.ModelSerializer):
     class Meta:
         model = Parking
-        fields = '__all__'
-
+        fields = [
+            'parking_id', 
+            'parking_name', 
+            'address', 
+            'total_capacity', 
+            'manager', 
+            'latitude', 
+            'longitude', 
+            'is_open', 
+            'created_at', 
+            'updated_at'
+        ]
+        read_only_fields = ['parking_id', 'created_at', 'updated_at']
 
 class SlotSerializer(serializers.ModelSerializer):
     parking_name = serializers.ReadOnlyField(source='parking.parking_name')

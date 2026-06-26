@@ -2,10 +2,16 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 
-from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
-from .models import Parking
-from .serializers import NearbyParkingSerializer
+from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter, OpenApiTypes
+from .models import Parking, ManagedParking
+from .serializers import NearbyParkingSerializer, ParkingSerializer
 from .utils import haversine_distance
+
+from rest_framework.generics import ListCreateAPIView, RetrieveUpdateAPIView
+from rest_framework.permissions import IsAuthenticated
+from django.db import transaction
+# from django.shortcuts import get_object_or_404
+from accounts.permissions import IsAdminOrManager 
 
 @extend_schema(
     summary="Find nearby parking lots",
@@ -42,6 +48,7 @@ from .utils import haversine_distance
         400: OpenApiTypes.OBJECT,
     },
 )
+
 class NearbyParkingView(APIView):
     """
     GET /api/parkings/nearby/?lat=...&lng=...&radius=...
@@ -106,3 +113,54 @@ class NearbyParkingView(APIView):
         # --- 5. Serialize and return response ---
         serializer = NearbyParkingSerializer(results, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+# ======================================================
+# LIST AND CREATE PARKING
+# ======================================================
+@extend_schema_view(
+    get=extend_schema(summary="Get list of parkings"),
+    post=extend_schema(summary="Create a new parking")
+)
+class ParkingListCreateView(ListCreateAPIView):
+    serializer_class = ParkingSerializer
+    permission_classes = [IsAuthenticated, IsAdminOrManager]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role.role_name == "ADMIN":
+            return Parking.objects.all()
+        elif user.role.role_name == "MANAGER":
+            return Parking.objects.filter(managers__manager__user=user)
+        return Parking.objects.none()
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        user = self.request.user
+        if user.role.role_name == "MANAGER":
+            parking = serializer.save(manager=user)
+            ManagedParking.objects.get_or_create(
+                manager=user.manager_profile,
+                parking=parking
+            )
+        else:
+            serializer.save()
+
+# ======================================================
+# RETRIEVE AND UPDATE PARKING INFO
+# ======================================================
+@extend_schema_view(
+    get=extend_schema(summary="Get informations of parking"),
+    put=extend_schema(summary="Edit parking"),
+)
+class ParkingRetrieveUpdateView(RetrieveUpdateAPIView):
+    serializer_class = ParkingSerializer
+    permission_classes = [IsAuthenticated, IsAdminOrManager]
+    lookup_field = 'parking_id'
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role.role_name == "ADMIN":
+            return Parking.objects.all()
+        elif user.role.role_name == "MANAGER":
+            return Parking.objects.filter(managers__manager__user=user)
+        return Parking.objects.none()

@@ -89,20 +89,44 @@ class CreateManagerSerializer(serializers.ModelSerializer):
 # CREATE OPERATOR
 # ======================================================
 class CreateOperatorSerializer(serializers.ModelSerializer):
-
+ 
     password = serializers.CharField(write_only=True, validators=[validate_password])
-
     shift_work = serializers.CharField(required=False, allow_blank=True)
+    parking_id = serializers.IntegerField(write_only=True, required=True)
 
     class Meta:
         model = User
-        fields = ["username", "email", "phone_number", "password", "shift_work"]
+        fields = ["username", "email", "phone_number", "password", "shift_work", "parking_id"]
+
+    def validate_parking_id(self, value):
+        from parking.models import Parking, ManagedParking
+        
+        request = self.context.get("request")
+        
+        try:
+            parking = Parking.objects.get(pk=value)
+        except Parking.DoesNotExist:
+            raise serializers.ValidationError("پارکینگ مورد نظر در سیستم یافت نشد.")
+            
+        if request and request.user.role.role_name == "MANAGER":
+            has_access = ManagedParking.objects.filter(
+                manager=request.user.manager_profile,
+                parking=parking
+            ).exists()
+            
+            if not has_access:
+                raise serializers.ValidationError("شما مدیر این پارکینگ نیستید و اجازه ثبت اپراتور برای آن را ندارید.")
+                
+        return value
 
     @transaction.atomic
     def create(self, validated_data):
-
+        from parking.models import Parking
+        
         shift_work = validated_data.pop("shift_work", None)
+        parking_id = validated_data.pop("parking_id")
 
+        parking = Parking.objects.get(pk=parking_id)
         operator_role = Role.objects.get(role_name="OPERATOR")
 
         user = User.objects.create_user(
@@ -113,7 +137,11 @@ class CreateOperatorSerializer(serializers.ModelSerializer):
             role=operator_role,
         )
 
-        OperatorProfile.objects.create(user=user, shift_work=shift_work)
+        OperatorProfile.objects.create(
+            user=user, 
+            shift_work=shift_work, 
+            parking=parking
+        )
 
         return user
 
@@ -228,3 +256,29 @@ class UpdateUserProfileSerializer(serializers.ModelSerializer):
         instance.save()
         return instance
 
+# ======================================================
+# LIST OPERATORS FOR PARKING
+# ======================================================
+class OperatorProfileDetailsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OperatorProfile
+        fields = ["shift_work", "hire_date", "salary"]
+
+class ParkingOperatorListSerializer(serializers.ModelSerializer):
+    profile_details = OperatorProfileDetailsSerializer(source="operator_profile", read_only=True)
+
+    class Meta:
+        model = User
+        fields = ["user_id", "username", "email", "phone_number", "profile_details"]
+        
+# ======================================================
+# ASSIGN EXISTING OPERATOR TO A PARKING
+# ======================================================
+class AssignOperatorSerializer(serializers.Serializer):
+    operator_id = serializers.IntegerField(required=True, help_text="شناسه کاربری (User ID) اپراتور")
+
+    def validate_operator_id(self, value):
+        if not User.objects.filter(pk=value, role__role_name="OPERATOR").exists():
+            raise serializers.ValidationError("اپراتوری با این شناسه در سیستم یافت نشد.")
+        return value
+    

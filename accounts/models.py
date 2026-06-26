@@ -175,6 +175,8 @@ class ManagerProfile(models.Model):
 # ======================================================
 # 6. OPERATOR_PROFILE
 # ======================================================
+# این بلوک کد را جایگزین کلاس OperatorProfile فعلی کنید:
+
 class OperatorProfile(models.Model):
     SHIFT_CHOICES = [
         ("MORNING", "Morning"),
@@ -189,6 +191,16 @@ class OperatorProfile(models.Model):
         db_column="user_id",
         related_name="operator_profile",
     )
+    
+    parking = models.ForeignKey(
+        "parking.Parking",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column="parking_id",
+        related_name="operators",
+    )
+    
     salary = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     shift_work = models.CharField(
         max_length=20, choices=SHIFT_CHOICES, null=True, blank=True
@@ -201,4 +213,4 @@ class OperatorProfile(models.Model):
         db_table = "operator_profile"
 
     def __str__(self):
-        return f"Operator Profile: {self.user.username}"
+        return f"Operator Profile: {self.user.username} - Parking: {self.parking.parking_name if self.parking else 'None'}"

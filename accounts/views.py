@@ -20,7 +20,10 @@ from .serializers import (
     CreateOperatorSerializer,
     UserProfileSerializer,
     CustomTokenObtainPairSerializer,
-    UpdateUserProfileSerializer
+    UpdateUserProfileSerializer,
+    ParkingOperatorListSerializer,
+    AssignOperatorSerializer,
+    
 )
 
 from .permissions import IsAdmin, IsManager, IsOperator, IsCustomer, IsAdminOrManager
@@ -101,13 +104,28 @@ class CreateManagerView(CreateAPIView):
 
 # ======================================================
 # CREATE OPERATOR
-# ONLY MANAGER
+# ONLY ADMIN OR MANAGER
 # ======================================================
+
 class CreateOperatorView(CreateAPIView):
 
     serializer_class = CreateOperatorSerializer
 
     permission_classes = [IsAuthenticated, IsAdminOrManager]
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+
+        return Response(
+            {
+                "status": "success",
+                "message": f"با موفقیت ثبت و به پارکینگ متصل شد. {user.username}اپراتور "
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
 # ======================================================
 # DELETE ANY USER
@@ -186,4 +204,80 @@ class CustomerPanelView(APIView):
             {"status": "success", "message": f"Welcome {request.user.username}"}
         )
 
- 
+# ======================================================
+# LIST PARKING OPERATORS (ONLY ASSIGNED MANAGER OR ADMIN)
+# ======================================================
+class ListParkingOperatorsView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOrManager]
+
+    def get(self, request, parking_id):
+        from parking.models import Parking, ManagedParking
+        
+        parking = get_object_or_404(Parking, pk=parking_id)
+        
+        if request.user.role.role_name == "MANAGER":
+            is_assigned = ManagedParking.objects.filter(
+                manager=request.user.manager_profile,
+                parking=parking
+            ).exists()
+            
+            if not is_assigned:
+                return Response(
+                    {"status": "error", "message": "شما مدیریت این پارکینگ را بر عهده ندارید و اجازه دیدن اپراتورهای آن را ندارید."},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+        
+        operators = User.objects.filter(
+            role__role_name="OPERATOR",
+            operator_profile__parking=parking
+        )
+        
+        serializer = ParkingOperatorListSerializer(operators, many=True)
+        return Response(
+            {
+                "status": "success",
+                "parking_name": parking.parking_name,
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+        
+# ======================================================
+# ASSIGN OPERATOR TO PARKING (ONLY ASSIGNED MANAGER OR ADMIN)
+# ======================================================
+class AssignOperatorToParkingView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOrManager]
+
+    def post(self, request, parking_id):
+        from parking.models import Parking, ManagedParking
+        
+        parking = get_object_or_404(Parking, pk=parking_id)
+        
+        if request.user.role.role_name == "MANAGER":
+            is_assigned = ManagedParking.objects.filter(
+                manager=request.user.manager_profile,
+                parking=parking
+            ).exists()
+            
+            if not is_assigned:
+                return Response(
+                    {"status": "error", "message": "شما مدیریت این پارکینگ را بر عهده ندارید و اجازه افزودن اپراتور به آن را ندارید."},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+        
+        serializer = AssignOperatorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        operator_id = serializer.validated_data["operator_id"]
+        
+        operator_user = User.objects.get(pk=operator_id)
+        operator_profile = operator_user.operator_profile
+        operator_profile.parking = parking
+        operator_profile.save()
+        
+        return Response(
+            {
+                "status": "success",
+                "message": f"اپراتور {operator_user.username} با موفقیت به پارکینگ «{parking.parking_name}» منتقل و منتسب شد."
+            },
+            status=status.HTTP_200_OK
+        )
