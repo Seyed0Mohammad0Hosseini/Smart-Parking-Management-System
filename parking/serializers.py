@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.utils import timezone
-from .models import Parking, Slot, PricingRule, Reservation
+from .models import Parking, Slot, PricingRule, Reservation, TrafficRecord
+from vehicles.models import Vehicle
 from math import ceil
 
 # ======================================================
@@ -46,7 +47,7 @@ class ReservationSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         """
-        اعتبارسنجی کلی بازه زمانی و بررسی عدم تداخل رزرو جایگاه
+        Validate the time range and check for overlapping reservations on the slot.
         """
         start_time = attrs.get('start_time')
         end_time = attrs.get('end_time')
@@ -54,12 +55,12 @@ class ReservationSerializer(serializers.ModelSerializer):
 
         if start_time >= end_time:
             raise serializers.ValidationError({
-                "end_time": "زمان پایان رزرو باید بعد از زمان شروع باشد."
+                "end_time": "Reservation end time must be after start time."
             })
 
         if start_time < timezone.now():
             raise serializers.ValidationError({
-                "start_time": "نمی‌توانید برای زمان گذشته رزرو ثبت کنید."
+                "start_time": "Cannot create a reservation in the past."
             })
 
         overlapping_reservations = Reservation.objects.filter(
@@ -74,14 +75,14 @@ class ReservationSerializer(serializers.ModelSerializer):
 
         if overlapping_reservations.exists():
             raise serializers.ValidationError({
-                "slot": "این جایگاه پارک در بازه زمانی انتخاب شده، قبلاً رزرو شده است."
+                "slot": "This parking slot is already reserved for the selected time range."
             })
 
         return attrs
 
     def create(self, validated_data):
         """
-        محاسبه اتوماتیک قیمت بر اساس قوانین قیمت‌گذاری (PricingRule) پارکینگ مربوطه
+        Automatically calculate the price based on PricingRule for the parking lot.
         """
         slot = validated_data['slot']
         start_time = validated_data['start_time']
@@ -121,3 +122,85 @@ class NearbyParkingSerializer(serializers.ModelSerializer):
             'latitude', 'longitude', 'total_capacity',
             'is_open', 'distance_km',
         ]
+
+
+# ======================================================
+# VEHICLE ENTRY SERIALIZER
+# ======================================================
+class VehicleEntrySerializer(serializers.Serializer):
+    plate_number = serializers.CharField(
+        max_length=20,
+        help_text='License plate number of the vehicle',
+    )
+
+    def validate_plate_number(self, value):
+        """Validate that the vehicle exists in the system."""
+        normalized = value.strip().upper()
+        if not Vehicle.objects.filter(plate_number=normalized).exists():
+            raise serializers.ValidationError(
+                "No vehicle with this plate number is registered in the system."
+            )
+        return normalized
+
+
+# ======================================================
+# VEHICLE EXIT SERIALIZER
+# ======================================================
+class VehicleExitSerializer(serializers.Serializer):
+    plate_number = serializers.CharField(
+        max_length=20,
+        help_text='License plate number of the vehicle',
+    )
+
+    def validate_plate_number(self, value):
+        """Normalize plate number."""
+        return value.strip().upper()
+
+
+# ======================================================
+# TRAFFIC HISTORY SERIALIZER
+# ======================================================
+class TrafficHistorySerializer(serializers.ModelSerializer):
+    plate_number = serializers.CharField(
+        source='vehicle.plate_number', read_only=True
+    )
+    entry_operator_username = serializers.CharField(
+        source='entry_operator.username', read_only=True
+    )
+    exit_operator_username = serializers.CharField(
+        source='exit_operator.username', read_only=True, default=None
+    )
+    duration_seconds = serializers.SerializerMethodField()
+    duration_display = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TrafficRecord
+        fields = [
+            'record_id',
+            'plate_number',
+            'entry_time',
+            'exit_time',
+            'status',
+            'entry_operator_username',
+            'exit_operator_username',
+            'duration_seconds',
+            'duration_display',
+            'created_at',
+        ]
+
+    def get_duration_seconds(self, obj):
+        """Return duration in seconds if vehicle has exited."""
+        if obj.exit_time and obj.entry_time:
+            delta = obj.exit_time - obj.entry_time
+            return int(delta.total_seconds())
+        return None
+
+    def get_duration_display(self, obj):
+        """Return human-readable duration string."""
+        if obj.exit_time and obj.entry_time:
+            delta = obj.exit_time - obj.entry_time
+            total_seconds = int(delta.total_seconds())
+            hours, remainder = divmod(total_seconds, 3600)
+            minutes, seconds = divmod(remainder, 60)
+            return f"{hours}h {minutes}m {seconds}s"
+        return None

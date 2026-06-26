@@ -1,8 +1,20 @@
 from django.urls import path
-from .views import NearbyParkingView, ParkingListCreateView, ParkingRetrieveUpdateView
+from .views import (
+    NearbyParkingView,
+    ParkingListCreateView,
+    ParkingRetrieveUpdateView,
+    VehicleEntryView,
+    VehicleExitView,
+    TrafficHistoryView,
+)
 
 urlpatterns = [
+    # Parking management
     path('parkings/nearby/', NearbyParkingView.as_view(), name='nearby-parkings'),
     path('parkings/', ParkingListCreateView.as_view(), name='parking_list_create'),
     path('parkings/<int:parking_id>/', ParkingRetrieveUpdateView.as_view(), name='parking_retrieve_update'),
+    # Traffic management (Operator only)
+    path('traffic/entry/', VehicleEntryView.as_view(), name='traffic_entry'),
+    path('traffic/exit/', VehicleExitView.as_view(), name='traffic_exit'),
+    path('traffic/history/', TrafficHistoryView.as_view(), name='traffic_history'),
 ]

@@ -4,6 +4,8 @@ from rest_framework.response import Response
 
 from rest_framework.generics import CreateAPIView, DestroyAPIView
 
+import logging
+
 from rest_framework.views import APIView
 
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -28,6 +30,8 @@ from .serializers import (
 
 from .permissions import IsAdmin, IsManager, IsOperator, IsCustomer, IsAdminOrManager
 
+logger = logging.getLogger(__name__)
+
 # ======================================================
 # CUSTOMER REGISTER
 # ======================================================
@@ -47,7 +51,7 @@ class RegisterCustomerView(CreateAPIView):
         return Response(
             {
                 "status": "success",
-                "message": "ثبت نام با موفقیت انجام شد.",
+                "message": "Registration completed successfully.",
                 "data": serializer.data,
             },
             status=status.HTTP_201_CREATED,
@@ -71,7 +75,12 @@ class ProfileView(APIView):
 
         serializer = UserProfileSerializer(request.user)
 
-        return Response(serializer.data)
+        return Response(
+            {
+                "status": "success",
+                "data": serializer.data,
+            }
+        )
     
     @extend_schema(request=UpdateUserProfileSerializer)
     def patch(self, request):
@@ -86,7 +95,7 @@ class ProfileView(APIView):
         return Response(
             {
                 "status": "success",
-                "message": "پروفایل شما با موفقیت بروزرسانی شد.",
+                "message": "Profile updated successfully.",
                 "data": UserProfileSerializer(request.user).data
             },
             status=status.HTTP_200_OK
@@ -122,7 +131,7 @@ class CreateOperatorView(CreateAPIView):
         return Response(
             {
                 "status": "success",
-                "message": f"با موفقیت ثبت و به پارکینگ متصل شد. {user.username}اپراتور "
+                "message": f"Operator {user.username} registered and assigned to parking successfully."
             },
             status=status.HTTP_201_CREATED,
         )
@@ -141,18 +150,16 @@ class DeleteUserView(DestroyAPIView):
 
         if user.user_id == request.user.user_id:
             return Response(
-                {"status": "error", "message": "ادمین نمی‌تواند حساب خودش را حذف کند."},
+                {"status": "error", "message": "Admin cannot delete their own account."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         username = user.username
 
         self.perform_destroy(user)
+        logger.info(f"User {username} deleted by admin {request.user.username}.")
 
-        return Response(
-            {"status": "success", "message": f"کاربر {username} با موفقیت حذف شد."},
-            status=status.HTTP_200_OK,
-        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 # ======================================================
 # DELETE OWN ACCOUNT
@@ -166,7 +173,7 @@ class DeleteOwnAccountView(APIView):
 
         request.user.delete()
 
-        return Response({"status": "success", "message": "حساب کاربری شما حذف شد."})
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 # ======================================================
 # TEST DASHBOARDS
@@ -223,7 +230,7 @@ class ListParkingOperatorsView(APIView):
             
             if not is_assigned:
                 return Response(
-                    {"status": "error", "message": "شما مدیریت این پارکینگ را بر عهده ندارید و اجازه دیدن اپراتورهای آن را ندارید."},
+                    {"status": "error", "message": "You are not assigned to manage this parking and cannot view its operators."},
                     status=status.HTTP_403_FORBIDDEN
                 )
         
@@ -261,7 +268,7 @@ class AssignOperatorToParkingView(APIView):
             
             if not is_assigned:
                 return Response(
-                    {"status": "error", "message": "شما مدیریت این پارکینگ را بر عهده ندارید و اجازه افزودن اپراتور به آن را ندارید."},
+                    {"status": "error", "message": "You are not assigned to manage this parking and cannot assign operators to it."},
                     status=status.HTTP_403_FORBIDDEN
                 )
         
@@ -269,15 +276,16 @@ class AssignOperatorToParkingView(APIView):
         serializer.is_valid(raise_exception=True)
         operator_id = serializer.validated_data["operator_id"]
         
-        operator_user = User.objects.get(pk=operator_id)
+        operator_user = get_object_or_404(User, pk=operator_id, role__role_name="OPERATOR")
         operator_profile = operator_user.operator_profile
         operator_profile.parking = parking
         operator_profile.save()
+        logger.info(f"Operator {operator_user.username} assigned to parking '{parking.parking_name}' by {request.user.username}.")
         
         return Response(
             {
                 "status": "success",
-                "message": f"اپراتور {operator_user.username} با موفقیت به پارکینگ «{parking.parking_name}» منتقل و منتسب شد."
+                "message": f"Operator {operator_user.username} successfully assigned to parking '{parking.parking_name}'."
             },
             status=status.HTTP_200_OK
         )

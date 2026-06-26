@@ -25,14 +25,14 @@ class RegisterCustomerSerializer(serializers.ModelSerializer):
     def validate_email(self, value):
 
         if User.objects.filter(email=value).exists():
-            raise serializers.ValidationError("این ایمیل قبلاً ثبت شده است.")
+            raise serializers.ValidationError("This email is already registered.")
 
         return value
 
     def validate_username(self, value):
 
         if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("این نام کاربری قبلاً ثبت شده است.")
+            raise serializers.ValidationError("This username is already taken.")
 
         return value
 
@@ -106,7 +106,7 @@ class CreateOperatorSerializer(serializers.ModelSerializer):
         try:
             parking = Parking.objects.get(pk=value)
         except Parking.DoesNotExist:
-            raise serializers.ValidationError("پارکینگ مورد نظر در سیستم یافت نشد.")
+            raise serializers.ValidationError("The specified parking lot was not found in the system.")
             
         if request and request.user.role.role_name == "MANAGER":
             has_access = ManagedParking.objects.filter(
@@ -115,7 +115,7 @@ class CreateOperatorSerializer(serializers.ModelSerializer):
             ).exists()
             
             if not has_access:
-                raise serializers.ValidationError("شما مدیر این پارکینگ نیستید و اجازه ثبت اپراتور برای آن را ندارید.")
+                raise serializers.ValidationError("You are not the manager of this parking and cannot register operators for it.")
                 
         return value
 
@@ -169,9 +169,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         token["role"] = user.role.role_name
         return token
 
-    # باید چهار فاصله به جلو بیاید تا متدی از این کلاس محسوب شود
     def validate(self, attrs):
-        print("CUSTOM LOGIN SERIALIZER CALLED")
 
         data = super().validate(attrs)
 
@@ -218,7 +216,7 @@ class UpdateUserProfileSerializer(serializers.ModelSerializer):
             .exists()
         ):
             raise serializers.ValidationError(
-                "این نام کاربری توسط کاربر دیگری انتخاب شده است."
+                "This username is already taken by another user."
             )
         return value
 
@@ -229,7 +227,7 @@ class UpdateUserProfileSerializer(serializers.ModelSerializer):
             .exists()
         ):
             raise serializers.ValidationError(
-                "این ایمیل توسط کاربر دیگری انتخاب شده است."
+                "This email is already taken by another user."
             )
         return value
 
@@ -240,7 +238,7 @@ class UpdateUserProfileSerializer(serializers.ModelSerializer):
             .exists()
         ):
             raise serializers.ValidationError(
-                "این شماره تلفن توسط کاربر دیگری انتخاب شده است."
+                "This phone number is already taken by another user."
             )
         return value
 
@@ -275,10 +273,10 @@ class ParkingOperatorListSerializer(serializers.ModelSerializer):
 # ASSIGN EXISTING OPERATOR TO A PARKING
 # ======================================================
 class AssignOperatorSerializer(serializers.Serializer):
-    operator_id = serializers.IntegerField(required=True, help_text="شناسه کاربری (User ID) اپراتور")
+    operator_id = serializers.IntegerField(required=True, help_text="User ID of the operator")
 
     def validate_operator_id(self, value):
         if not User.objects.filter(pk=value, role__role_name="OPERATOR").exists():
-            raise serializers.ValidationError("اپراتوری با این شناسه در سیستم یافت نشد.")
+            raise serializers.ValidationError("No operator found with this ID in the system.")
         return value
     
