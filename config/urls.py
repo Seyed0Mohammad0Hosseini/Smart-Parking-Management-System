@@ -37,4 +37,5 @@ urlpatterns = [
         name="swagger-ui",
     ),
     path("api/parking/", include("parking.urls")),
+    path("api/vehicles/", include("vehicles.urls")),
 ]
