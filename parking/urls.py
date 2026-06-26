@@ -6,7 +6,10 @@ from .views import (
     VehicleEntryView,
     VehicleExitView,
     TrafficHistoryView,
-), UserActiveReservationsView, UserReservationsHistoryView, UserCreateReservationView
+    UserActiveReservationsView,
+    UserReservationsHistoryView,
+    UserCreateReservationView
+)
 
 urlpatterns = [
     # Parking management

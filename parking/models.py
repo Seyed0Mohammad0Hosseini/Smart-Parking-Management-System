@@ -180,11 +180,11 @@ class PricingRule(models.Model):
         db_table = 'pricing_rules'
 
     def clean(self):
-    """
-    Validate that hour_start < hour_end (CHECK constraint at Django level).
-    """
-    if self.hour_start and self.hour_end and self.hour_start >= self.hour_end:
-        raise ValidationErroror({'hour_end': 'End time must be after start time.'})
+        """
+        پیاده‌سازی اعتبارسنجی CHECK (hour_start < hour_end) در سطح جنگو
+        """
+        if self.hour_start and self.hour_end and self.hour_start >= self.hour_end:
+            raise ValidationError({'hour_end': 'زمان پایان باید بعد از زمان شروع باشد.'})
 
     def save(self, *args, **kwargs):
         self.full_clean()
