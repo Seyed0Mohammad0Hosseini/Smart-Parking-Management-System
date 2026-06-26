@@ -16,8 +16,12 @@ class VehicleSerializer(serializers.ModelSerializer):
 
     def validate_plate_number(self, value):
         """
-        اعتبارسنجی یکتا بودن پلاک و قالب آن (قوانین تجاری پلاک)
+        Ensure plate number is unique across vehicles.
+        Ignore the current instance when updating.
         """
-        if Vehicle.objects.filter(plate_number=value).exists():
-            raise serializers.ValidationError("این شماره پلاک قبلاً در سیستم ثبت شده است.")
+        qs = Vehicle.objects.filter(plate_number=value)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("This plate number is already registered.")
         return value
