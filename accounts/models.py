@@ -60,8 +60,7 @@ class UserManager(BaseUserManager):
 
         # Automatically fetch or create the ADMIN role for this superuser
         # This prevents the NOT NULL constraint error on role_id
-        from .models import Role  # Local import to avoid circular dependency
-
+        
         admin_role, _ = Role.objects.get_or_create(role_name="ADMIN")
         extra_fields.setdefault("role", admin_role)
 
@@ -77,8 +76,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     last_name = models.CharField(max_length=150, blank=True, null=True)
     username = models.CharField(max_length=50, unique=True)
     email = models.EmailField(max_length=100, unique=True)
-    phone_number = models.CharField(max_length=15)
-
+    phone_number = models.CharField(max_length=15, unique=True)
+    
     # ForeignKey to Role table matching the SQL schema
     role = models.ForeignKey(Role, on_delete=models.RESTRICT, db_column="role_id")
 
@@ -160,8 +159,6 @@ class ManagerProfile(models.Model):
         related_name="manager_profile",
     )
     bonus_points = models.IntegerField(default=0)
-    department = models.CharField(max_length=100, null=True, blank=True)
-    hire_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -175,7 +172,7 @@ class ManagerProfile(models.Model):
 # ======================================================
 # 6. OPERATOR_PROFILE
 # ======================================================
-# این بلوک کد را جایگزین کلاس OperatorProfile فعلی کنید:
+# Operator profile with shift and parking assignment
 
 class OperatorProfile(models.Model):
     SHIFT_CHOICES = [

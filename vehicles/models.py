@@ -19,11 +19,11 @@ class Vehicle(models.Model):
         db_column='customer_id',
         related_name='vehicles'
     )
-    plate_number = models.CharField(max_length=20, unique=True, help_text='شماره پلاک خودرو')
+    plate_number = models.CharField(max_length=20, unique=True, help_text='Vehicle plate number')
     vehicle_type = models.CharField(max_length=20, choices=VEHICLE_TYPES, default='CAR')
     color = models.CharField(max_length=30, null=True, blank=True)
     brand = models.CharField(max_length=50, null=True, blank=True)
-    is_default = models.BooleanField(default=False, help_text='خودرو پیش‌فرض برای رزرو')
+    is_default = models.BooleanField(default=False, help_text='Default vehicle for reservation')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

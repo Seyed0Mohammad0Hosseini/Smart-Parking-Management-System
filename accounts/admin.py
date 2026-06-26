@@ -26,11 +26,11 @@ class CustomUserAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {"fields": ("username", "password")}),
         (
-            "اطلاعات فردی",
+            "Personal Information",
             {"fields": ("first_name", "last_name", "email", "phone_number", "role")},
         ),
         (
-            "دسترسی‌ها و وضعیت حساب",
+            "Permissions and Account Status",
             {
                 "fields": (
                     "is_staff",
@@ -54,19 +54,19 @@ class CustomUserAdmin(admin.ModelAdmin):
 class CustomerProfileInline(admin.StackedInline):
     model = CustomerProfile
     can_delete = False
-    verbose_name_plural = "پروفایل مشتری"
+    verbose_name_plural = "Customer Profiles"
 
 
 class ManagerProfileInline(admin.StackedInline):
     model = ManagerProfile
     can_delete = False
-    verbose_name_plural = "پروفایل مدیر"
+    verbose_name_plural = "Manager Profiles"
 
 
 class OperatorProfileInline(admin.StackedInline):
     model = OperatorProfile
     can_delete = False
-    verbose_name_plural = "پروفایل اپراتور"
+    verbose_name_plural = "Operator Profiles"
 
 
 # ======================================================
@@ -86,8 +86,8 @@ class CustomerProfileAdmin(admin.ModelAdmin):
 
 @admin.register(ManagerProfile)
 class ManagerProfileAdmin(admin.ModelAdmin):
-    list_display = ("user", "department")
-    search_fields = ("user__username", "department")
+    list_display = ("user",)
+    search_fields = ("user__username",)
 
 
 @admin.register(OperatorProfile)

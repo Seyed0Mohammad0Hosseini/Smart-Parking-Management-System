@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError
 
 from django.db import models
 from django.conf import settings
@@ -10,7 +11,7 @@ class Parking(models.Model):
     parking_id = models.AutoField(primary_key=True)
     parking_name = models.CharField(max_length=100)
     address = models.TextField()
-    total_capacity = models.IntegerField(help_text='ظرفیت کل پارکینگ')
+    total_capacity = models.IntegerField(help_text='Total parking capacity')
     
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -57,8 +58,9 @@ class ManagedParking(models.Model):
 
     class Meta:
         db_table = 'managed_parking'
-
-        unique_together = ('manager', 'parking')
+        constraints = [
+            models.UniqueConstraint(fields=['manager', 'parking'], name='uq_manager_parking'),
+        ]
 
     def __str__(self):
         return f"Manager: {self.manager_id} -> Parking: {self.parking.parking_name}"
@@ -89,18 +91,20 @@ class Slot(models.Model):
         db_column='parking_id',
         related_name='slots'
     )
-    slot_number = models.CharField(max_length=20, help_text='شماره جای پارک مثل A12')
-    zone_name = models.CharField(max_length=50, null=True, blank=True, help_text='طبقه یا زون مثل طبقه -۱')
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='AVAILABLE')
+    slot_number = models.CharField(max_length=20, help_text='Slot number e.g. A12')
+    zone_name = models.CharField(max_length=50, null=True, blank=True, help_text='Zone or floor e.g. Floor -1')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='AVAILABLE', db_index=True)
     slot_type = models.CharField(max_length=20, choices=SLOT_TYPE_CHOICES, default='STANDARD')
-    width = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, help_text='عرض جای پارک به متر')
+    width = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, help_text='Slot width in meters')
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'slots'
-        unique_together = ('parking', 'slot_number')
+        constraints = [
+            models.UniqueConstraint(fields=['parking', 'slot_number'], name='uq_parking_slot_number'),
+        ]
 
     def __str__(self):
         return f"{self.parking.parking_name} - {self.slot_number} ({self.zone_name})"
@@ -126,7 +130,7 @@ class Sensor(models.Model):
     )
     sensor_type = models.CharField(max_length=30, choices=SENSOR_TYPE_CHOICES, default='ULTRASONIC')
     is_online = models.BooleanField(default=True)
-    battery_level = models.IntegerField(default=100, help_text='درصد باتری سنسور')
+    battery_level = models.IntegerField(default=100, help_text='Sensor battery percentage')
     last_maintenance = models.DateField(null=True, blank=True)
     last_reading = models.DateTimeField(null=True, blank=True)
     
@@ -177,10 +181,10 @@ class PricingRule(models.Model):
 
     def clean(self):
     """
-    پیاده‌سازی اعتبارسنجی CHECK (hour_start < hour_end) در سطح جنگو
+    Validate that hour_start < hour_end (CHECK constraint at Django level).
     """
     if self.hour_start and self.hour_end and self.hour_start >= self.hour_end:
-        raise ValidationError({'hour_end': 'زمان پایان باید بعد از زمان شروع باشد.'})
+        raise ValidationErroror({'hour_end': 'End time must be after start time.'})
 
     def save(self, *args, **kwargs):
         self.full_clean()
@@ -263,7 +267,7 @@ class Gate(models.Model):
         db_column='parking_id',
         related_name='gates'
     )
-    gate_name = models.CharField(max_length=50, help_text='نام گیت مثلا گیت شمالی')
+    gate_name = models.CharField(max_length=50, help_text='Gate name e.g. North Gate')
     gate_type = models.CharField(max_length=10, choices=GATE_TYPE_CHOICES)
     is_active = models.BooleanField(default=True)
     
@@ -274,3 +278,66 @@ class Gate(models.Model):
 
     def __str__(self):
         return f"{self.parking.parking_name} - {self.gate_name} ({self.get_gate_type_display()})"
+
+
+# ======================================================
+# 14. TRAFFIC RECORDS (Vehicle Entry/Exit)
+# ======================================================
+class TrafficRecord(models.Model):
+    STATUS_CHOICES = [
+        ('INSIDE', 'Inside'),
+        ('EXITED', 'Exited'),
+    ]
+
+    record_id = models.AutoField(primary_key=True)
+
+    vehicle = models.ForeignKey(
+        'vehicles.Vehicle',
+        on_delete=models.RESTRICT,
+        db_column='vehicle_id',
+        related_name='traffic_records',
+        help_text='The vehicle associated with this traffic record',
+    )
+
+    entry_time = models.DateTimeField(help_text='Time the vehicle entered')
+    exit_time = models.DateTimeField(null=True, blank=True, help_text='Time the vehicle exited')
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='INSIDE')
+
+    entry_operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.RESTRICT,
+        related_name='traffic_entries',
+        db_column='entry_operator_id',
+        help_text='Operator who registered the entry',
+    )
+    exit_operator = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name='traffic_exits',
+        db_column='exit_operator_id',
+        help_text='Operator who registered the exit',
+    )
+    parking = models.ForeignKey(
+        'parking.Parking',
+        on_delete=models.CASCADE,
+        db_column='parking_id',
+        related_name='traffic_records',
+        help_text='The parking lot where this record belongs',
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'traffic_records'
+        indexes = [
+            models.Index(fields=['vehicle', 'status'], name='idx_vehicle_status'),
+            models.Index(fields=['entry_time'], name='idx_entry_time'),
+            models.Index(fields=['exit_time'], name='idx_exit_time'),
+            models.Index(fields=['parking', 'status'], name='idx_parking_status'),
+        ]
+
+    def __str__(self):
+        return f"Traffic {self.record_id} - {self.vehicle.plate_number} ({self.status})"
