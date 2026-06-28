@@ -7,7 +7,8 @@ import Button from '../../components/Button';
 import InputField from '../../components/InputField';
 import SelectField from '../../components/SelectField';
 import Modal from '../../components/Modal';
-import { Plus, Trash2, Calendar, Star, ShieldCheck, Mail, Phone, AlertCircle } from 'lucide-react';
+import EmptyState from '../../components/EmptyState';
+import { Plus, Trash2, Calendar, Star, ShieldCheck, Mail, Phone, AlertCircle, Users } from 'lucide-react';
 
 export const ManageOperators: React.FC = () => {
   const [operators, setOperators] = useState<Operator[]>([]);
@@ -124,14 +125,16 @@ export const ManageOperators: React.FC = () => {
           </svg>
         </div>
       ) : operators.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-50/50 rounded-2xl border-2 border-dashed border-slate-200 py-16 animate-in fade-in">
-          <span className="text-6xl mb-4">👮</span>
-          <h3 className="text-lg font-bold text-parkyar-text mb-2">اپراتوری ثبت نشده است</h3>
-          <p className="text-sm text-slate-500 max-w-sm leading-relaxed mb-6">
-            شما هیچ اپراتوری برای متصدیان پارکینگ ثبت نکرده‌اید. برای ثبت ورود و خروج خودرو، ثبت حداقل یک اپراتور الزامی است.
-          </p>
-          <Button onClick={() => setShowAddModal(true)}>ثبت اولین اپراتور</Button>
-        </div>
+        <EmptyState
+          icon={Users}
+          title="اپراتوری ثبت نشده است"
+          description="شما هیچ اپراتوری برای متصدیان پارکینگ ثبت نکرده‌اید. برای ثبت ورود و خروج خودرو، ثبت حداقل یک اپراتور الزامی است."
+          action={
+            <Button onClick={() => setShowAddModal(true)} icon={<Plus className="h-4 w-4" />}>
+              ثبت اولین اپراتور
+            </Button>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in duration-300">
           {operators.map((op) => (

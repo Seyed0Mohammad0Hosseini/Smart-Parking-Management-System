@@ -5,7 +5,8 @@ import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
 import InputField from '../../components/InputField';
 import Modal from '../../components/Modal';
-import { Plus, Trash2, CheckCircle, Clock, CreditCard, AlertCircle } from 'lucide-react';
+import EmptyState from '../../components/EmptyState';
+import { Plus, Trash2, CheckCircle, Clock, CreditCard, AlertCircle, Car } from 'lucide-react';
 
 // License Plate UI Component for Persian plates
 // Format input: "ایران ۶۸ - ۷۴۵ ب ۱۲"
@@ -198,16 +199,17 @@ export const VehicleManagement: React.FC = () => {
           ))}
         </div>
       ) : vehicles.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-50/50 rounded-2xl border-2 border-dashed border-slate-200 py-16 animate-in fade-in duration-300">
-          <span className="text-6xl mb-4">🚗</span>
-          <h3 className="text-lg font-bold text-parkyar-text mb-2">خودرویی ثبت نکرده‌اید</h3>
-          <p className="text-sm text-slate-500 max-w-sm leading-relaxed mb-6">
-            جهت رزرو جای پارک باید حداقل یک خودرو در سیستم ثبت کنید.
-          </p>
-          <Button onClick={() => setShowAddModal(true)}>
-            همین حالا ثبت کنید
-          </Button>
-        </div>
+        <EmptyState
+          icon={Car}
+          title="خودرویی ثبت نکرده‌اید"
+          description="جهت رزرو جای پارک باید حداقل یک خودرو در سیستم ثبت کنید."
+          action={
+            <Button onClick={() => setShowAddModal(true)} icon={<Plus className="h-4 w-4" />}>
+              همین حالا ثبت کنید
+            </Button>
+          }
+        />
+
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in duration-300">
           {vehicles.map((v) => (

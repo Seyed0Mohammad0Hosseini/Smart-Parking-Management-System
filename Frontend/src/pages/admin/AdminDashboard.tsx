@@ -5,6 +5,7 @@ import { parkingLotsApi } from '../../api/parkingLots';
 import { ParkingLot, DashboardStats } from '../../types';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
+import EmptyState from '../../components/EmptyState';
 import { Building2, Users, Coins, Percent, MapPin, Plus, ArrowLeft } from 'lucide-react';
 
 export const AdminDashboard: React.FC = () => {
@@ -101,7 +102,19 @@ export const AdminDashboard: React.FC = () => {
           <div className="space-y-4">
             <h3 className="text-lg font-extrabold text-slate-800 dark:text-slate-100 text-right dir-rtl">لیست پارکینگ‌های تحت نظارت</h3>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {lots.length === 0 ? (
+              <EmptyState
+                icon={Building2}
+                title="هیچ پارکینگی ثبت نشده است"
+                description="برای شروع فعالیت سامانه، باید حداقل یک پارکینگ ثبت کنید."
+                action={
+                  <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => navigate('/admin/parking-lots/add')}>
+                    ثبت پارکینگ جدید
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {lots.map((lot) => {
                 const occupancyPercent = lot.capacity > 0 ? Math.round((lot.occupied / lot.capacity) * 100) : 0;
                 
@@ -167,17 +180,25 @@ export const AdminDashboard: React.FC = () => {
                     <div className="bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-700 p-4 flex gap-3">
                       <Button
                         variant="primary"
-                        className="w-full"
+                        className="flex-1"
                         onClick={() => navigate(`/admin/parking-lots/${lot.id}`)}
                         icon={<ArrowLeft className="h-4 w-4 shrink-0 rotate-180" />}
                       >
-                        جزئیات بیشتر
+                        جزئیات
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => navigate(`/admin/parking-lots/edit/${lot.id}`)}
+                      >
+                        ویرایش
                       </Button>
                     </div>
                   </div>
                 );
               })}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       )}

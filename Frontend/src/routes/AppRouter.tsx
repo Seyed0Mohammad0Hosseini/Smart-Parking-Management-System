@@ -23,6 +23,7 @@ import Support from '../pages/user/Support';
 // Admin Pages
 import AdminDashboard from '../pages/admin/AdminDashboard';
 import AddParkingLot from '../pages/admin/AddParkingLot';
+import EditParkingLot from '../pages/admin/EditParkingLot';
 import ParkingLotInfo from '../pages/admin/ParkingLotInfo';
 import ManageOperators from '../pages/admin/ManageOperators';
 import EditOperators from '../pages/admin/EditOperators';
@@ -59,6 +60,7 @@ export const AppRouter: React.FC = () => {
         <Route element={<DashboardLayout />}>
           <Route path="/admin/home" element={<AdminDashboard />} />
           <Route path="/admin/parking-lots/add" element={<AddParkingLot />} />
+          <Route path="/admin/parking-lots/edit/:id" element={<EditParkingLot />} />
           <Route path="/admin/parking-lots/:id" element={<ParkingLotInfo />} />
           <Route path="/admin/operators" element={<ManageOperators />} />
           <Route path="/admin/operators/edit" element={<EditOperators />} />

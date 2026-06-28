@@ -5,7 +5,8 @@ import { Reservation } from '../../types';
 import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
 import Modal from '../../components/Modal';
-import { Calendar, Clock, CreditCard, XCircle, AlertCircle, MapPin } from 'lucide-react';
+import EmptyState from '../../components/EmptyState';
+import { Calendar, Clock, CreditCard, XCircle, AlertCircle, MapPin, Car } from 'lucide-react';
 
 export const UserHome: React.FC = () => {
   const navigate = useNavigate();
@@ -83,16 +84,16 @@ export const UserHome: React.FC = () => {
           ))}
         </div>
       ) : reservations.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-50/50 rounded-2xl border-2 border-dashed border-slate-200 py-16 animate-in fade-in duration-300">
-          <div className="text-6xl mb-4">🚗</div>
-          <h3 className="text-lg font-bold text-parkyar-text mb-2">جای پارک فعالی ندارید</h3>
-          <p className="text-sm text-slate-500 max-w-sm leading-relaxed mb-6">
-            شما در حال حاضر هیچ جای پارک رزرو شده فعالی ندارید. می‌توانید با رفتن به بخش رزرو، یک جای پارک جدید ثبت کنید.
-          </p>
-          <Button onClick={() => navigate('/user/reserve')}>
-            همین حالا رزرو کنید
-          </Button>
-        </div>
+        <EmptyState
+          icon={Car}
+          title="جای پارک فعالی ندارید"
+          description="شما در حال حاضر هیچ جای پارک رزرو شده فعالی ندارید. می‌توانید با رفتن به بخش رزرو، یک جای پارک جدید ثبت کنید."
+          action={
+            <Button onClick={() => navigate('/user/reserve')}>
+              همین حالا رزرو کنید
+            </Button>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-in fade-in duration-300">
           {reservations.map((res) => (

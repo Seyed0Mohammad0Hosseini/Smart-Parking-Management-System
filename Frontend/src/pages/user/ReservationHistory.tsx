@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { reservationsApi } from '../../api/reservations';
 import { Reservation } from '../../types';
 import PageHeader from '../../components/PageHeader';
-import { Calendar, Clock, Car, Tag, Search } from 'lucide-react';
+import EmptyState from '../../components/EmptyState';
+import { Calendar, Clock, Car, Search } from 'lucide-react';
 
 export const ReservationHistory: React.FC = () => {
   const [history, setHistory] = useState<Reservation[]>([]);
@@ -84,11 +85,11 @@ export const ReservationHistory: React.FC = () => {
           </svg>
         </div>
       ) : filteredHistory.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-slate-50/30 rounded-2xl border border-slate-200 py-16 animate-in fade-in">
-          <Search className="h-10 w-10 text-slate-300 mb-2" />
-          <h4 className="text-slate-600 font-bold text-sm">هیچ موردی یافت نشد</h4>
-          <p className="text-slate-400 text-xs mt-1">با این فیلتر انتخابی، سابقه‌ای ثبت نشده است.</p>
-        </div>
+        <EmptyState
+          icon={Search}
+          title="هیچ موردی یافت نشد"
+          description="با این فیلتر انتخابی، سابقه ای یافت نشد و یا هنوز رزروی ثبت نکرده‌اید."
+        />
       ) : (
         <div className="space-y-4 max-w-4xl w-full mx-auto animate-in fade-in duration-300">
           {filteredHistory.map((item) => (

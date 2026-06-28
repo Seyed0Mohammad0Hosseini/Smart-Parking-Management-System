@@ -6,9 +6,10 @@ import PageHeader from '../../components/PageHeader';
 import Button from '../../components/Button';
 import Modal from '../../components/Modal';
 import LicensePlateInput from '../../components/LicensePlateInput';
+import EmptyState from '../../components/EmptyState';
 import { LicensePlate } from '../user/VehicleManagement';
 import { useNotification } from '../../context/NotificationContext';
-import { LogIn, LogOut, Car, Clock, AlertCircle } from 'lucide-react';
+import { LogIn, LogOut, Car, Clock, AlertCircle, Ticket } from 'lucide-react';
 
 export const OperatorDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -93,7 +94,11 @@ export const OperatorDashboard: React.FC = () => {
             <svg className="animate-spin h-8 w-8 text-parkyar-dark dark:text-slate-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
           </div>
         ) : logs.length === 0 ? (
-          <div className="text-center py-12 text-slate-400 text-sm">هنوز هیچ ورود و خروجی ثبت نشده است.</div>
+          <EmptyState
+            icon={Ticket}
+            title="گزارشی ثبت نشده است"
+            description="هنوز هیچ ورود و خروجی ثبت نشده است."
+          />
         ) : (
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden overflow-x-auto">
             <table className="w-full text-sm text-right dir-rtl min-w-[600px]">
