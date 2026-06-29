@@ -5,20 +5,26 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter, OpenApiTypes
-from .models import Parking, ManagedParking, TrafficRecord
+from .models import Parking, ManagedParking, TrafficRecord, Reservation, Slot
+from vehicles.models import Vehicle
 from .serializers import (
     NearbyParkingSerializer,
     ParkingSerializer,
     VehicleEntrySerializer,
     VehicleExitSerializer,
     TrafficHistorySerializer,
+    UserActiveReservationSerializer,
+    UserReservationHistorySerializer,
+    UserCreateReservationSerializer
 )
 from .utils import haversine_distance
 from vehicles.models import Vehicle
 
-from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveUpdateAPIView
+from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveUpdateAPIView, ListAPIView,  CreateAPIView
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.db.models import Q
 from django.utils import timezone
 
@@ -30,6 +36,38 @@ logger = logging.getLogger(__name__)
 # ======================================================
 # NEARBY PARKING (Public endpoint)
 # ======================================================
+def find_available_slot(parking_id, start_time, end_time):
+    """
+    اولین Slot آزاد را برای پارکینگ و بازه زمانی داده‌شده پیدا می‌کند.
+    فقط Slotهایی که status = AVAILABLE دارند بررسی می‌شوند.
+
+    اگر جای خالی وجود نداشته باشد، ValidationError می‌اندازد.
+    """
+    try:
+        parking = Parking.objects.get(pk=parking_id)
+    except Parking.DoesNotExist:
+        raise ValidationError({"parking_id": "Parking not found."})
+
+    # همه اسلات‌های آزاد این پارکینگ
+    slots = Slot.objects.filter(
+        parking=parking,
+        status='AVAILABLE'
+    ).order_by('slot_number')  # ترتیب دلخواه؛ این‌جا بر اساس شماره جای پارک
+
+    for slot in slots:
+        overlapping = Reservation.objects.filter(
+            slot=slot,
+            status__in=['PENDING', 'CONFIRMED', 'ACTIVE'],
+            start_time__lt=end_time,
+            end_time__gt=start_time,
+        ).exists()
+
+        if not overlapping:
+            return slot
+
+    # اگر به این‌جا رسیدیم، هیچ اسلات آزادی نداریم
+    raise ValidationError({"detail": "No available parking slot for the selected time range."})
+
 @extend_schema(
     summary="Find nearby parking lots",
     description=(
@@ -400,3 +438,127 @@ class TrafficHistoryView(ListAPIView):
             )
 
         return qs
+
+@extend_schema(
+    summary="List active reservations of the current user",
+    description=(
+        "Returns a list of active reservations for the authenticated user. "
+        "Active reservations are those with status PENDING, CONFIRMED, or ACTIVE."
+    ),
+    responses={200: UserActiveReservationSerializer(many=True)},
+)
+class UserActiveReservationsView(ListAPIView):
+    """
+    GET /api/parking/my/active-reservations/
+
+    Returns all active reservations for the authenticated user.
+    Active status includes: PENDING, CONFIRMED, ACTIVE.
+    """
+    serializer_class = UserActiveReservationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        return Reservation.objects.filter(
+            customer=user,
+            status__in=['PENDING', 'CONFIRMED', 'ACTIVE']
+        ).select_related('slot', 'slot__parking', 'vehicle').order_by('start_time')
+
+@extend_schema(
+    summary="List reservation history of the current user",
+    description=(
+        "Returns a list of all reservations for the authenticated user, "
+        "including past and current ones, regardless of status."
+    ),
+    responses={200: UserReservationHistorySerializer(many=True)},
+)
+class UserReservationsHistoryView(ListAPIView):
+    """
+    GET /api/parking/my/reservations/history/
+
+    Returns all reservations of the authenticated user.
+    Includes all statuses: PENDING, CONFIRMED, ACTIVE, COMPLETED, CANCELLED, EXPIRED.
+    """
+    serializer_class = UserReservationHistorySerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        return Reservation.objects.filter(
+            customer=user
+        ).select_related('slot', 'slot__parking', 'vehicle').order_by('-start_time')
+
+@extend_schema(
+    summary="Create a new reservation (auto-select first free slot)",
+    description=(
+        "User selects a parking and time range; backend automatically finds "
+        "the first available slot in that parking for the selected time range. "
+        "Vehicle can be specified by vehicle_id; otherwise the user's default/first vehicle is used."
+    ),
+    responses={201: UserCreateReservationSerializer},
+)
+class UserCreateReservationView(CreateAPIView):
+    """
+    POST /api/parking/reservations/
+
+    Body:
+    {
+        "parking_id": <parking_id>,
+        "start_time": "...",
+        "end_time": "...",
+        "vehicle_id": <optional_vehicle_id>
+    }
+
+    Backend will:
+    - find the first free slot in that parking in the given time range
+    - choose the vehicle (either given by vehicle_id or default/first of the user)
+    - calculate prices and create a PENDING reservation
+    """
+    serializer_class = UserCreateReservationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        parking_id = serializer.validated_data['parking_id']
+        start_time = serializer.validated_data['start_time']
+        end_time = serializer.validated_data['end_time']
+        vehicle_id = serializer.validated_data.get('vehicle_id')
+
+        # انتخاب خودرو
+        if vehicle_id:
+            try:
+                vehicle = Vehicle.objects.get(pk=vehicle_id, customer=user)
+            except Vehicle.DoesNotExist:
+                raise ValidationError({"vehicle_id": "Vehicle not found for this user."})
+        else:
+            # اگر کاربر خودرو مشخص نکرده، اولین/پیش‌فرض خودرو را انتخاب کن
+            vehicle = Vehicle.objects.filter(customer=user).order_by('id').first()
+            if not vehicle:
+                raise ValidationError({"vehicle_id": "User has no registered vehicles."})
+
+        # پیدا کردن اولین slot آزاد
+        slot = find_available_slot(parking_id, start_time, end_time)
+
+        # چک همپوشانی دوباره (به صورت دفاعی؛ هرچند find_available_slot خودش چک می‌کند)
+        overlapping = Reservation.objects.filter(
+            slot=slot,
+            status__in=['PENDING', 'CONFIRMED', 'ACTIVE'],
+            start_time__lt=end_time,
+            end_time__gt=start_time,
+        ).exists()
+        if overlapping:
+            # در حالت نادر که رزرو جدیدی بین find و create ثبت شده
+            raise ValidationError({"detail": "Selected slot just became unavailable. Please try again."})
+
+        serializer.save(
+            customer=user,
+            vehicle=vehicle,
+            slot=slot,
+        )
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)

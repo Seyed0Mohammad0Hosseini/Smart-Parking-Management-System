@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError
 
 from django.db import models
 from django.conf import settings
@@ -230,10 +231,10 @@ class PricingRule(models.Model):
 
     def clean(self):
         """
-        Validate that hour_start < hour_end (CHECK constraint at Django level).
+        پیاده‌سازی اعتبارسنجی CHECK (hour_start < hour_end) در سطح جنگو
         """
         if self.hour_start and self.hour_end and self.hour_start >= self.hour_end:
-            raise ValidationError({'hour_end': 'End time must be after start time.'})
+            raise ValidationError({'hour_end': 'زمان پایان باید بعد از زمان شروع باشد.'})
 
     def save(self, *args, **kwargs):
         self.full_clean()
