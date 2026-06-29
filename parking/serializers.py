@@ -1,23 +1,12 @@
 from rest_framework import serializers
 from django.utils import timezone
-from .models import Parking, Floor, Slot, PricingRule, Reservation, TrafficRecord
+from .models import Parking, Slot, PricingRule, Reservation, TrafficRecord
 from vehicles.models import Vehicle
 from math import ceil
 
 # ======================================================
 # SERIALIZERS 
 # ======================================================
-class FloorSerializer(serializers.ModelSerializer):
-    occupied_capacity = serializers.ReadOnlyField()
-
-    class Meta:
-        model = Floor
-        fields = [
-            'floor_id', 'parking', 'floor_name', 'level_number', 
-            'total_capacity', 'occupied_capacity', 'created_at', 'updated_at'
-        ]
-        read_only_fields = ['floor_id', 'occupied_capacity', 'created_at', 'updated_at']
-
 
 class ParkingSerializer(serializers.ModelSerializer):
     occupied_capacity = serializers.ReadOnlyField()
@@ -41,21 +30,24 @@ class ParkingSerializer(serializers.ModelSerializer):
 
 class SlotSerializer(serializers.ModelSerializer):
     parking_name = serializers.ReadOnlyField(source='parking.parking_name')
-    floor_name = serializers.ReadOnlyField(source='floor.floor_name')
 
     class Meta:
         model = Slot
-        fields = ['slot_id', 'parking', 'floor', 'parking_name', 'floor_name', 'slot_number', 'status', 'slot_type']
+        fields = ['slot_id', 'parking', 'parking_name', 'slot_number', 'status', 'slot_type']
 
 
 # ======================================================
 # SERIALIZER 
 # ======================================================
 class ReservationSerializer(serializers.ModelSerializer):
+    slot_number = serializers.ReadOnlyField(source='slot.slot_number')
+    parking_name = serializers.ReadOnlyField(source='slot.parking.parking_name')
+
     class Meta:
         model = Reservation
         fields = [
             'reservation_id', 'customer', 'vehicle', 'slot', 
+            'slot_number', 'parking_name',
             'start_time', 'end_time', 'status', 
             'total_price', 'discount_amount', 'final_price'
         ]
@@ -128,6 +120,8 @@ class UserCreateReservationSerializer(serializers.ModelSerializer):
     # این فیلدها را فرانت‌اند می‌فرستد؛ با آن‌ها slot و vehicle را در ویو پیدا می‌کنیم
     parking_id = serializers.IntegerField(write_only=True)
     vehicle_id = serializers.IntegerField(write_only=True, required=False)
+    slot = serializers.IntegerField(source='slot.slot_number', read_only=True)
+    parking_name = serializers.ReadOnlyField(source='slot.parking.parking_name')
 
     class Meta:
         model = Reservation
@@ -137,6 +131,7 @@ class UserCreateReservationSerializer(serializers.ModelSerializer):
             'vehicle_id',      # فقط برای ورودی
             'vehicle',         # پر می‌شود ولی برای فرانت read_only می‌ماند
             'slot',            # پر می‌شود ولی برای فرانت read_only می‌ماند
+            'parking_name',
             'start_time',
             'end_time',
             'status',

@@ -75,42 +75,6 @@ class ManagedParking(models.Model):
     
 
 # ======================================================
-# 8.5. FLOORS
-# ======================================================
-class Floor(models.Model):
-    floor_id = models.AutoField(primary_key=True)
-    parking = models.ForeignKey(
-        Parking,
-        on_delete=models.CASCADE,
-        db_column='parking_id',
-        related_name='floors'
-    )
-    floor_name = models.CharField(max_length=50, help_text='Name of the floor, e.g., Ground Floor, Floor -1')
-    level_number = models.IntegerField(default=1, help_text='Numeric level for sorting, e.g., 0, 1, -1')
-    total_capacity = models.IntegerField(help_text='Total capacity of this floor')
-    
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = 'floors'
-        ordering = ['level_number']
-        constraints = [
-            models.UniqueConstraint(fields=['parking', 'floor_name'], name='uq_parking_floor_name'),
-        ]
-
-    def __str__(self):
-        return f"{self.parking.parking_name} - {self.floor_name}"
-
-    @property
-    def occupied_capacity(self):
-        """
-        Calculates the occupied capacity of this specific floor.
-        """
-        return self.slots.filter(status='OCCUPIED').count()
-
-
-# ======================================================
 # 9. SLOTS 
 # ======================================================
 class Slot(models.Model):
@@ -136,13 +100,7 @@ class Slot(models.Model):
         db_column='parking_id',
         related_name='slots'
     )
-    floor = models.ForeignKey(
-        Floor,
-        on_delete=models.CASCADE,
-        db_column='floor_id',
-        related_name='slots'
-    )
-    slot_number = models.CharField(max_length=20, help_text='Slot number e.g. A12')
+    slot_number = models.IntegerField(help_text='Slot number e.g. 1, 2, 3...')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='AVAILABLE', db_index=True)
     slot_type = models.CharField(max_length=20, choices=SLOT_TYPE_CHOICES, default='STANDARD')
     width = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, help_text='Slot width in meters')
@@ -153,11 +111,11 @@ class Slot(models.Model):
     class Meta:
         db_table = 'slots'
         constraints = [
-            models.UniqueConstraint(fields=['floor', 'slot_number'], name='uq_floor_slot_number'),
+            models.UniqueConstraint(fields=['parking', 'slot_number'], name='uq_parking_slot_number'),
         ]
 
     def __str__(self):
-        return f"{self.floor.floor_name} - {self.slot_number}"
+        return f"{self.parking.parking_name} - {self.slot_number}"
 
 
 # ======================================================
