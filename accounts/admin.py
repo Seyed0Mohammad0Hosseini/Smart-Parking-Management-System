@@ -45,6 +45,26 @@ class CustomUserAdmin(admin.ModelAdmin):
 
     readonly_fields = ("created_at",)
 
+    def save_model(self, request, obj, form, change):
+        # Hash password if it's new or has been changed (not already hashed)
+        if obj.password and not obj.password.startswith('pbkdf2_'):
+            obj.set_password(obj.password)
+            
+        is_new = obj.pk is None
+        
+        super().save_model(request, obj, form, change)
+        
+        # Automatically create the corresponding profile when created via admin
+        if is_new and obj.role:
+            role_name = obj.role.role_name
+            if role_name == 'CUSTOMER':
+                CustomerProfile.objects.get_or_create(user=obj)
+            elif role_name == 'MANAGER':
+                ManagerProfile.objects.get_or_create(user=obj)
+            elif role_name == 'OPERATOR':
+                OperatorProfile.objects.get_or_create(user=obj)
+
+
 
 # ======================================================
 # INLINE PROFILES

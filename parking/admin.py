@@ -1,6 +1,6 @@
 from django.contrib import admin
 from .models import (
-    Parking, ManagedParking, Slot, Sensor,
+    Parking, ManagedParking, Floor, Slot, Sensor,
     PricingRule, Reservation, Gate, TrafficRecord,
 )
 
@@ -21,11 +21,17 @@ class ManagedParkingAdmin(admin.ModelAdmin):
     list_filter = ('parking',)
 
 
+@admin.register(Floor)
+class FloorAdmin(admin.ModelAdmin):
+    list_display = ('floor_id', 'parking', 'floor_name', 'level_number', 'total_capacity')
+    list_filter = ('parking',)
+
+
 @admin.register(Slot)
 class SlotAdmin(admin.ModelAdmin):
-    list_display = ('slot_id', 'parking', 'slot_number', 'zone_name', 'status', 'slot_type')
-    list_filter = ('status', 'slot_type', 'parking')
-    search_fields = ('slot_number', 'zone_name')
+    list_display = ('slot_id', 'floor', 'slot_number', 'status', 'slot_type')
+    list_filter = ('status', 'slot_type', 'floor')
+    search_fields = ('slot_number', 'floor__floor_name')
 
 
 @admin.register(Sensor)

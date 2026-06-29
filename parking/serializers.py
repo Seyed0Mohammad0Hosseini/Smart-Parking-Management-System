@@ -1,13 +1,27 @@
 from rest_framework import serializers
 from django.utils import timezone
-from .models import Parking, Slot, PricingRule, Reservation, TrafficRecord
+from .models import Parking, Floor, Slot, PricingRule, Reservation, TrafficRecord
 from vehicles.models import Vehicle
 from math import ceil
 
 # ======================================================
 # SERIALIZERS 
 # ======================================================
+class FloorSerializer(serializers.ModelSerializer):
+    occupied_capacity = serializers.ReadOnlyField()
+
+    class Meta:
+        model = Floor
+        fields = [
+            'floor_id', 'parking', 'floor_name', 'level_number', 
+            'total_capacity', 'occupied_capacity', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['floor_id', 'occupied_capacity', 'created_at', 'updated_at']
+
+
 class ParkingSerializer(serializers.ModelSerializer):
+    occupied_capacity = serializers.ReadOnlyField()
+
     class Meta:
         model = Parking
         fields = [
@@ -15,6 +29,7 @@ class ParkingSerializer(serializers.ModelSerializer):
             'parking_name', 
             'address', 
             'total_capacity', 
+            'occupied_capacity',
             'manager', 
             'latitude', 
             'longitude', 
@@ -26,10 +41,11 @@ class ParkingSerializer(serializers.ModelSerializer):
 
 class SlotSerializer(serializers.ModelSerializer):
     parking_name = serializers.ReadOnlyField(source='parking.parking_name')
+    floor_name = serializers.ReadOnlyField(source='floor.floor_name')
 
     class Meta:
         model = Slot
-        fields = ['slot_id', 'parking', 'parking_name', 'slot_number', 'zone_name', 'status', 'slot_type']
+        fields = ['slot_id', 'parking', 'floor', 'parking_name', 'floor_name', 'slot_number', 'status', 'slot_type']
 
 
 # ======================================================
