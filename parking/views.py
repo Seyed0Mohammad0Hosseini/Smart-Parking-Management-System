@@ -527,12 +527,12 @@ class UserCreateReservationView(CreateAPIView):
         # انتخاب خودرو
         if vehicle_id:
             try:
-                vehicle = Vehicle.objects.get(pk=vehicle_id, owner=user)
+                vehicle = Vehicle.objects.get(pk=vehicle_id, customer=user)
             except Vehicle.DoesNotExist:
                 raise ValidationError({"vehicle_id": "Vehicle not found for this user."})
         else:
             # اگر کاربر خودرو مشخص نکرده، اولین/پیش‌فرض خودرو را انتخاب کن
-            vehicle = Vehicle.objects.filter(owner=user).order_by('id').first()
+            vehicle = Vehicle.objects.filter(customer=user).order_by('id').first()
             if not vehicle:
                 raise ValidationError({"vehicle_id": "User has no registered vehicles."})
 
