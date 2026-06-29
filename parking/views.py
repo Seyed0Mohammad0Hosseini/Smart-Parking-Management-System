@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter, OpenApiTypes
-from .models import Parking, ManagedParking, TrafficRecord
+from .models import Parking, ManagedParking, TrafficRecord, Reservation
 from .serializers import (
     NearbyParkingSerializer,
     ParkingSerializer,
@@ -23,6 +23,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from accounts.permissions import IsAdminOrManager, IsOperator
+from accounts.models import OperatorProfile
 
 logger = logging.getLogger(__name__)
 
@@ -400,3 +401,35 @@ class TrafficHistoryView(ListAPIView):
             )
 
         return qs
+
+# ======================================================
+# ADMIN DASHBOARD STATS
+# ======================================================
+class AdminDashboardStatsView(APIView):
+    permission_classes = [IsAdminOrManager]
+
+    def get(self, request):
+        user = request.user
+        
+        lots = Parking.objects.all()
+        if getattr(user.role, 'name', None) == 'MANAGER':
+            lots = lots.filter(manager=user)
+        
+        total_capacity = sum(lot.total_capacity for lot in lots if lot.is_open)
+        total_occupied = sum(lot.slots.filter(status='OCCUPIED').count() for lot in lots if lot.is_open)
+        total_operators = OperatorProfile.objects.filter(parking__in=lots).count()
+        
+        reservations = Reservation.objects.filter(slot__parking__in=lots, status='COMPLETED')
+        total_revenue = sum(res.final_price for res in reservations)
+        
+        return Response({
+            "success": True,
+            "data": {
+                "totalLots": lots.count(),
+                "totalCapacity": total_capacity,
+                "totalOccupied": total_occupied,
+                "totalOperators": total_operators,
+                "totalRevenue": float(total_revenue),
+                "occupancyRate": round((total_occupied / total_capacity * 100) if total_capacity > 0 else 0)
+            }
+        })

@@ -18,9 +18,13 @@ class RegisterCustomerSerializer(serializers.ModelSerializer):
         write_only=True, required=True, validators=[validate_password]
     )
 
+    first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+
     class Meta:
         model = User
-        fields = ["username", "email", "phone_number", "password"]
+        fields = ["first_name", "last_name", "username", "email", "phone_number", "password"]
+
 
     def validate_email(self, value):
 
@@ -46,6 +50,8 @@ class RegisterCustomerSerializer(serializers.ModelSerializer):
             email=validated_data["email"],
             phone_number=validated_data["phone_number"],
             password=validated_data["password"],
+            first_name=validated_data.get("first_name", ""),
+            last_name=validated_data.get("last_name", ""),
             role=customer_role,
         )
 

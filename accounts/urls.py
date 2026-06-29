@@ -17,6 +17,8 @@ from .views import (
     CustomerPanelView,
     ListParkingOperatorsView,
     AssignOperatorToParkingView,
+    ListAllOperatorsView,
+    UpdateOperatorView,
 )
 
 urlpatterns = [
@@ -54,5 +56,15 @@ urlpatterns = [
         "managed-parkings/<int:parking_id>/assign-operator/",
         AssignOperatorToParkingView.as_view(),
         name="assign_operator_to_parking",
+    ),
+    path(
+        "operators/",
+        ListAllOperatorsView.as_view(),
+        name="list_all_operators",
+    ),
+    path(
+        "operator/<int:operator_id>/",
+        UpdateOperatorView.as_view(),
+        name="update_operator",
     ),
 ]

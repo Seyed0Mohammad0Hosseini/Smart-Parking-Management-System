@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { mockDb } from '../../api/mockDb';
+import { API_BASE_URL, fetchWithAuth } from '../../api/client';
 import { parkingLotsApi } from '../../api/parkingLots';
 import { ParkingLot, DashboardStats } from '../../types';
 import PageHeader from '../../components/PageHeader';
@@ -21,8 +21,13 @@ export const AdminDashboard: React.FC = () => {
         const lotData = await parkingLotsApi.list();
         setLots(lotData);
         
-        const statData = mockDb.getAdminStats();
-        setStats(statData);
+        const statsResponse = await fetchWithAuth(`${API_BASE_URL}/parking/parkings/admin/stats/`);
+        if (statsResponse.ok) {
+          const statsResData = await statsResponse.json();
+          if (statsResData.success) {
+            setStats(statsResData.data);
+          }
+        }
       } catch (e) {
         console.error(e);
       } finally {

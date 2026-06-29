@@ -8,6 +8,10 @@ from math import ceil
 # SERIALIZERS 
 # ======================================================
 class ParkingSerializer(serializers.ModelSerializer):
+    floors_count = serializers.SerializerMethodField()
+    pricing = serializers.SerializerMethodField()
+    occupied_capacity = serializers.SerializerMethodField()
+
     class Meta:
         model = Parking
         fields = [
@@ -18,18 +22,35 @@ class ParkingSerializer(serializers.ModelSerializer):
             'manager', 
             'latitude', 
             'longitude', 
-            'is_open', 
+            'is_open',
+            'phone_number',
+            'image',
+            'floors_count',
+            'pricing',
+            'occupied_capacity',
             'created_at', 
             'updated_at'
         ]
-        read_only_fields = ['parking_id', 'created_at', 'updated_at']
+        read_only_fields = ['parking_id', 'created_at', 'updated_at', 'floors_count', 'pricing', 'occupied_capacity']
+
+    def get_floors_count(self, obj):
+        return obj.floors.count()
+
+    def get_pricing(self, obj):
+        rule = obj.pricing_rules.filter(is_active=True).first()
+        return float(rule.price_per_hour) if rule else 0
+
+    def get_occupied_capacity(self, obj):
+        # Count slots that are OCCUPIED
+        return obj.slots.filter(status='OCCUPIED').count()
 
 class SlotSerializer(serializers.ModelSerializer):
     parking_name = serializers.ReadOnlyField(source='parking.parking_name')
+    floor_name = serializers.ReadOnlyField(source='floor.floor_name')
 
     class Meta:
         model = Slot
-        fields = ['slot_id', 'parking', 'parking_name', 'slot_number', 'zone_name', 'status', 'slot_type']
+        fields = ['slot_id', 'parking', 'parking_name', 'floor', 'floor_name', 'slot_number', 'status', 'slot_type']
 
 
 # ======================================================

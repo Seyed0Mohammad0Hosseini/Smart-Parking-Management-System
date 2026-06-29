@@ -289,3 +289,64 @@ class AssignOperatorToParkingView(APIView):
             },
             status=status.HTTP_200_OK
         )
+
+class ListAllOperatorsView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOrManager]
+
+    def get(self, request):
+        if getattr(request.user.role, 'name', None) == 'ADMIN':
+            operators = OperatorProfile.objects.select_related('user', 'parking').all()
+        else:
+            operators = OperatorProfile.objects.select_related('user', 'parking').filter(parking__manager=request.user)
+
+        data = []
+        for op in operators:
+            data.append({
+                "id": str(op.user.id),
+                "name": op.user.get_full_name() or op.user.username,
+                "username": op.user.username,
+                "phone": getattr(op.user, 'phone_number', ''),
+                "email": op.user.email,
+                "parkingLotId": str(op.parking.parking_id) if op.parking else None,
+                "parkingLotName": op.parking.parking_name if op.parking else None,
+                "shift": op.shift_type.lower() if op.shift_type else 'morning',
+                "rating": 5.0,
+                "startDate": op.user.date_joined.strftime('%Y-%m-%d')
+            })
+        return Response({"success": True, "data": data})
+
+class UpdateOperatorView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOrManager]
+
+    def patch(self, request, operator_id):
+        try:
+            operator = OperatorProfile.objects.get(user__id=operator_id)
+            if getattr(request.user.role, 'name', None) == 'MANAGER' and (not operator.parking or operator.parking.manager != request.user):
+                return Response({"detail": "شما اجازه ویرایش این اپراتور را ندارید."}, status=403)
+                
+            user = operator.user
+            data = request.data
+            
+            if 'phone' in data: user.phone_number = data['phone']
+            if 'email' in data: user.email = data['email']
+            if 'name' in data:
+                parts = data['name'].split()
+                user.first_name = parts[0]
+                user.last_name = " ".join(parts[1:]) if len(parts) > 1 else ""
+            if 'username' in data: user.username = data['username']
+            user.save()
+            
+            if 'shift' in data:
+                operator.shift_type = data['shift'].upper()
+            if 'parkingLotId' in data:
+                from parking.models import Parking
+                try:
+                    parking = Parking.objects.get(parking_id=data['parkingLotId'])
+                    operator.parking = parking
+                except Parking.DoesNotExist:
+                    pass
+            operator.save()
+            
+            return Response({"success": True})
+        except OperatorProfile.DoesNotExist:
+            return Response({"detail": "اپراتور یافت نشد."}, status=404)

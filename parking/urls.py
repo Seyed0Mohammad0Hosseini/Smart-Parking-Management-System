@@ -6,10 +6,12 @@ from .views import (
     VehicleEntryView,
     VehicleExitView,
     TrafficHistoryView,
+    AdminDashboardStatsView,
 )
 
 urlpatterns = [
     # Parking management
+    path('parkings/admin/stats/', AdminDashboardStatsView.as_view(), name='admin_stats'),
     path('parkings/nearby/', NearbyParkingView.as_view(), name='nearby-parkings'),
     path('parkings/', ParkingListCreateView.as_view(), name='parking_list_create'),
     path('parkings/<int:parking_id>/', ParkingRetrieveUpdateView.as_view(), name='parking_retrieve_update'),

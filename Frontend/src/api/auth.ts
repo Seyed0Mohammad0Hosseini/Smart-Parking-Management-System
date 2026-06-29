@@ -1,5 +1,4 @@
-import { mockDelay, mockError } from './client';
-import { mockDb } from './mockDb';
+import { API_BASE_URL, mockDelay, mockError } from './client';
 import { User, UserRole } from '../types';
 
 export interface LoginResponse {
@@ -9,85 +8,103 @@ export interface LoginResponse {
 
 export const authApi = {
   login: async (username: string, password: string, role: UserRole): Promise<LoginResponse> => {
-    // Simple validation
     if (!username || !password) {
-      return mockError('نام کاربری و کلمه عبور الزامی است');
+      return Promise.reject(new Error('نام کاربری و کلمه عبور الزامی است'));
     }
 
-    // Standard logins for demonstration
-    if (role === 'admin' && username === 'admin' && password === 'admin') {
-      const user = mockDb.getCurrentUser('admin');
-      return mockDelay({ token: 'mock-admin-token', user });
-    }
-    
-    if (role === 'operator' && username === 'operator' && password === 'operator') {
-      const user = mockDb.getCurrentUser('operator');
-      return mockDelay({ token: 'mock-operator-token', user });
-    }
-    
-    if (role === 'user' && username === 'amir' && password === '1234') {
-      const user = mockDb.getCurrentUser('user');
-      return mockDelay({ token: 'mock-user-token', user });
-    }
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ username, password }),
+      });
 
-    // Check operator list if logging in as operator
-    if (role === 'operator') {
-      const ops = mockDb.getOperators();
-      const match = ops.find(o => o.username === username);
-      if (match) {
-        const user: User = {
-          id: match.id,
-          name: match.name,
-          username: match.username,
-          phone: match.phone,
-          email: match.email,
-          role: 'operator',
-          avatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150&h=150&q=80'
-        };
-        // Update current operator
-        mockDb.updateCurrentUser('operator', user);
-        return mockDelay({ token: `mock-operator-token-${match.id}`, user });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.detail || 'نام کاربری یا رمز عبور اشتباه است');
       }
-    }
 
-    // Default User Register Check
-    if (role === 'user') {
-      const current = mockDb.getCurrentUser('user');
-      if (current.username === username && password === '1234') {
-        return mockDelay({ token: 'mock-user-token', user: current });
+      const data = await response.json();
+      
+      const backendRole = data.user.role;
+      let mappedRole: UserRole = 'user';
+      if (backendRole === 'ADMIN' || backendRole === 'MANAGER') mappedRole = 'admin';
+      else if (backendRole === 'OPERATOR') mappedRole = 'operator';
+      
+      if (role === 'admin' && mappedRole !== 'admin') {
+          throw new Error('شما دسترسی مدیریت ندارید');
       }
-    }
+      if (role === 'operator' && mappedRole !== 'operator') {
+          throw new Error('شما اپراتور نیستید');
+      }
 
-    return mockError('نام کاربری یا رمز عبور اشتباه است');
+      const user: User = {
+        id: data.user.user_id.toString(),
+        name: data.user.first_name ? `${data.user.first_name} ${data.user.last_name}` : data.user.username,
+        username: data.user.username,
+        phone: data.user.phone_number,
+        email: data.user.email,
+        role: mappedRole,
+        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&h=150&q=80'
+      };
+
+      return {
+        token: data.access,
+        user
+      };
+    } catch (error: any) {
+      return Promise.reject(error);
+    }
   },
 
   register: async (name: string, username: string, phone: string, email: string, password: string): Promise<LoginResponse> => {
     if (!name || !username || !phone || !password) {
-      return mockError('لطفاً تمامی فیلدهای الزامی را پر کنید');
+      return Promise.reject(new Error('لطفاً تمامی فیلدهای الزامی را پر کنید'));
     }
 
-    const newUser: User = {
-      id: `u_${Date.now()}`,
-      name,
-      username,
-      phone,
-      email,
-      role: 'user',
-      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&h=150&q=80'
-    };
+    const nameParts = name.split(' ');
+    const first_name = nameParts[0] || '';
+    const last_name = nameParts.slice(1).join(' ') || '';
 
-    // Save as current user
-    mockDb.updateCurrentUser('user', newUser);
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/register/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          username,
+          password,
+          email,
+          phone_number: phone,
+          first_name,
+          last_name
+        }),
+      });
 
-    return mockDelay({
-      token: `mock-user-token-${newUser.id}`,
-      user: newUser
-    });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        let errorMsg = 'خطا در ثبت نام';
+        if (errData) {
+            const firstKey = Object.keys(errData)[0];
+            if (firstKey) {
+                errorMsg = Array.isArray(errData[firstKey]) ? errData[firstKey][0] : errData[firstKey];
+            }
+        }
+        throw new Error(errorMsg);
+      }
+
+      return authApi.login(username, password, 'user');
+    } catch (error: any) {
+      return Promise.reject(error);
+    }
   },
 
   forgotPassword: async (username: string): Promise<{ message: string }> => {
     if (!username) {
-      return mockError('نام کاربری الزامی است');
+      return Promise.reject(new Error('نام کاربری الزامی است'));
     }
     
     // Simulate sending recovery email/SMS
