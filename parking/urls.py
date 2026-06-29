@@ -6,6 +6,9 @@ from .views import (
     VehicleEntryView,
     VehicleExitView,
     TrafficHistoryView,
+    UserActiveReservationsView,
+    UserReservationsHistoryView,
+    UserCreateReservationView
 )
 
 urlpatterns = [
@@ -17,4 +20,7 @@ urlpatterns = [
     path('traffic/entry/', VehicleEntryView.as_view(), name='traffic_entry'),
     path('traffic/exit/', VehicleExitView.as_view(), name='traffic_exit'),
     path('traffic/history/', TrafficHistoryView.as_view(), name='traffic_history'),
+    path('my/active-reservations/', UserActiveReservationsView.as_view(), name='user_active_reservations'),
+    path('my/reservations/history/', UserReservationsHistoryView.as_view(), name='user_reservations_history'),
+    path('reservations/', UserCreateReservationView.as_view(), name='user_create_reservation'),
 ]

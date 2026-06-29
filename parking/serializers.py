@@ -108,6 +108,139 @@ class ReservationSerializer(serializers.ModelSerializer):
         
         return super().create(validated_data)
 
+class UserCreateReservationSerializer(serializers.ModelSerializer):
+    # این فیلدها را فرانت‌اند می‌فرستد؛ با آن‌ها slot و vehicle را در ویو پیدا می‌کنیم
+    parking_id = serializers.IntegerField(write_only=True)
+    vehicle_id = serializers.IntegerField(write_only=True, required=False)
+
+    class Meta:
+        model = Reservation
+        fields = [
+            'reservation_id',
+            'parking_id',      # فقط برای ورودی
+            'vehicle_id',      # فقط برای ورودی
+            'vehicle',         # پر می‌شود ولی برای فرانت read_only می‌ماند
+            'slot',            # پر می‌شود ولی برای فرانت read_only می‌ماند
+            'start_time',
+            'end_time',
+            'status',
+            'total_price',
+            'discount_amount',
+            'final_price',
+        ]
+        read_only_fields = [
+            'reservation_id',
+            'vehicle',
+            'slot',
+            'status',
+            'total_price',
+            'discount_amount',
+            'final_price',
+        ]
+
+    def validate(self, attrs):
+        start_time = attrs.get('start_time')
+        end_time = attrs.get('end_time')
+
+        if start_time >= end_time:
+            raise serializers.ValidationError({
+                "end_time": "End time must be after start time."
+            })
+
+        if start_time < timezone.now():
+            raise serializers.ValidationError({
+                "start_time": "Cannot create reservation in the past."
+            })
+
+        # توجه: این‌جا دیگر slot نداریم، اسلات در ویو پیدا می‌شود؛
+        # بنابراین چک همپوشانی رزروها در ویو انجام می‌شود.
+
+        return attrs
+
+    def create(self, validated_data):
+        """
+        این متد فرض می‌کند که ویو قبل از فراخوانی آن:
+        - validated_data['slot']
+        - validated_data['vehicle']
+        - validated_data['customer']
+        را تنظیم کرده است.
+        """
+        slot = validated_data['slot']
+        start_time = validated_data['start_time']
+        end_time = validated_data['end_time']
+
+        duration = end_time - start_time
+        duration_hours = max(1, ceil(duration.total_seconds() / 3600.0))
+
+        pricing_rule = PricingRule.objects.filter(
+            parking=slot.parking,
+            is_active=True
+        ).first()
+
+        if pricing_rule:
+            base_price = pricing_rule.price_per_hour * duration_hours
+            total_price = base_price * pricing_rule.peak_factor
+        else:
+            total_price = duration_hours * 50000.0
+
+        validated_data['total_price'] = total_price
+        validated_data['final_price'] = total_price
+        validated_data['status'] = 'PENDING'
+
+        # فیلدهای parking_id و vehicle_id دیگر لازم نیستند
+        validated_data.pop('parking_id', None)
+        validated_data.pop('vehicle_id', None)
+
+        return super().create(validated_data)
+
+class UserActiveReservationSerializer(serializers.ModelSerializer):
+    parking_name = serializers.ReadOnlyField(source='slot.parking.parking_name')
+    parking_address = serializers.ReadOnlyField(source='slot.parking.address')
+    slot_number = serializers.ReadOnlyField(source='slot.slot_number')
+    zone_name = serializers.ReadOnlyField(source='slot.zone_name')
+    vehicle_plate = serializers.ReadOnlyField(source='vehicle.plate_number')
+
+    class Meta:
+        model = Reservation
+        fields = [
+            'reservation_id',
+            'parking_name',
+            'parking_address',
+            'slot_number',
+            'zone_name',
+            'vehicle_plate',
+            'start_time',
+            'end_time',
+            'status',
+            'final_price',
+        ]
+
+class UserReservationHistorySerializer(serializers.ModelSerializer):
+    parking_name = serializers.ReadOnlyField(source='slot.parking.parking_name')
+    parking_address = serializers.ReadOnlyField(source='slot.parking.address')
+    slot_number = serializers.ReadOnlyField(source='slot.slot_number')
+    zone_name = serializers.ReadOnlyField(source='slot.zone_name')
+    vehicle_plate = serializers.ReadOnlyField(source='vehicle.plate_number')
+    vehicle_brand = serializers.ReadOnlyField(source='vehicle.brand')
+    vehicle_type = serializers.ReadOnlyField(source='vehicle.vehicle_type')
+
+    class Meta:
+        model = Reservation
+        fields = [
+            'reservation_id',
+            'parking_name',
+            'parking_address',
+            'slot_number',
+            'zone_name',
+            'vehicle_plate',
+            'vehicle_brand',
+            'vehicle_type',
+            'start_time',
+            'end_time',
+            'status',
+            'final_price',
+        ]
+
 
 # ======================================================
 # SERIALIZERS 
