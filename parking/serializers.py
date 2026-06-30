@@ -35,6 +35,19 @@ class SlotSerializer(serializers.ModelSerializer):
         model = Slot
         fields = ['slot_id', 'parking', 'parking_name', 'slot_number', 'status', 'slot_type']
 
+class SlotUpdateSerializer(serializers.ModelSerializer):
+    """
+    Serializer برای آپدیت جزئی اسلات.
+    فقط فیلدهای قابل تغییر را نگه می‌داریم.
+    """
+    class Meta:
+        model = Slot
+        fields = ['status', 'slot_type', 'width']
+        extra_kwargs = {
+            'status': {'required': False},
+            'slot_type': {'required': False},
+            'width': {'required': False},
+        }
 
 # ======================================================
 # SERIALIZER 
@@ -203,6 +216,117 @@ class UserCreateReservationSerializer(serializers.ModelSerializer):
         validated_data.pop('vehicle_id', None)
 
         return super().create(validated_data)
+
+class UserUpdateReservationSerializer(serializers.ModelSerializer):
+    """
+    ویرایش رزرو:
+    - start_time و end_time (اختیاری)
+    - status (اختیاری)
+    - slot, vehicle, customer را تغییر نمی‌دهیم.
+    """
+
+    class Meta:
+        model = Reservation
+        fields = [
+            'reservation_id',
+            'start_time',
+            'end_time',
+            'status',
+            'total_price',
+            'discount_amount',
+            'final_price',
+        ]
+        # دیگر status را read_only نمی‌گذاریم
+        read_only_fields = [
+            'reservation_id',
+            'total_price',
+            'discount_amount',
+            'final_price',
+        ]
+
+    def validate(self, attrs):
+        # --- اعتبارسنجی زمان‌ها (در صورت وجود) ---
+        start_time = attrs.get('start_time') or self.instance.start_time
+        end_time = attrs.get('end_time') or self.instance.end_time
+
+        if start_time >= end_time:
+            raise serializers.ValidationError({
+                "end_time": "End time must be after start time."
+            })
+
+        if start_time < timezone.now():
+            raise serializers.ValidationError({
+                "start_time": "Cannot move reservation to the past."
+            })
+
+        # --- چک همپوشانی روی همان slot در صورت تغییر بازه ---
+        slot = self.instance.slot
+        overlapping_reservations = Reservation.objects.filter(
+            slot=slot,
+            status__in=['PENDING', 'CONFIRMED', 'ACTIVE'],
+            start_time__lt=end_time,
+            end_time__gt=start_time
+        ).exclude(pk=self.instance.pk)
+
+        if overlapping_reservations.exists():
+            raise serializers.ValidationError({
+                "slot": "This parking slot is already reserved for the selected time range."
+            })
+
+        # --- اعتبارسنجی status (در صورت وجود) ---
+        new_status = attrs.get('status')
+        if new_status is not None:
+            allowed_statuses = ['PENDING', 'CONFIRMED', 'ACTIVE', 'COMPLETED', 'CANCELLED']
+            if new_status not in allowed_statuses:
+                raise serializers.ValidationError({
+                    "status": f"Invalid status. Allowed: {', '.join(allowed_statuses)}"
+                })
+
+            # این‌جا می‌توانی قوانین انتقال وضعیت را اعمال کنی
+            current_status = self.instance.status
+
+            # مثال: از COMPLETED یا CANCELLED دیگر نمی‌توان به ACTIVE رفت
+            if current_status in ['COMPLETED', 'CANCELLED'] and new_status in ['ACTIVE', 'CONFIRMED', 'PENDING']:
+                raise serializers.ValidationError({
+                    "status": "Cannot change status of a completed/cancelled reservation back to active."
+                })
+
+        return attrs
+
+    def update(self, instance, validated_data):
+        """
+        هم زمان را آپدیت می‌کنیم (در صورت وجود) هم status را (در صورت وجود).
+        قیمت برای بازه جدید دوباره محاسبه می‌شود.
+        """
+        start_time = validated_data.get('start_time', instance.start_time)
+        end_time = validated_data.get('end_time', instance.end_time)
+        new_status = validated_data.get('status', instance.status)
+
+        # محاسبه قیمت
+        duration = end_time - start_time
+        duration_hours = max(1, ceil(duration.total_seconds() / 3600.0))
+
+        slot = instance.slot
+        pricing_rule = PricingRule.objects.filter(
+            parking=slot.parking,
+            is_active=True
+        ).first()
+
+        if pricing_rule:
+            base_price = pricing_rule.price_per_hour * duration_hours
+            total_price = base_price * pricing_rule.peak_factor
+        else:
+            total_price = duration_hours * 50000.0
+
+        instance.start_time = start_time
+        instance.end_time = end_time
+        instance.status = new_status
+        instance.total_price = total_price
+        instance.final_price = total_price
+        # اگر discount logic خاص داری، این‌جا اعمال کن
+
+        instance.save(update_fields=['start_time', 'end_time', 'status', 'total_price', 'final_price'])
+        return instance
 
 class UserActiveReservationSerializer(serializers.ModelSerializer):
     parking_name = serializers.ReadOnlyField(source='slot.parking.parking_name')

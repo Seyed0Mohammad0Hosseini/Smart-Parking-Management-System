@@ -15,16 +15,17 @@ from .serializers import (
     TrafficHistorySerializer,
     UserActiveReservationSerializer,
     UserReservationHistorySerializer,
-    UserCreateReservationSerializer
+    UserCreateReservationSerializer,
+    SlotSerializer,
+    SlotUpdateSerializer,
+    UserUpdateReservationSerializer,
 )
 from .utils import haversine_distance
-from vehicles.models import Vehicle
 
-from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveUpdateAPIView, ListAPIView,  CreateAPIView
+from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveUpdateAPIView, CreateAPIView, UpdateAPIView, DestroyAPIView
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
 from django.db.models import Q
 from django.utils import timezone
 
@@ -562,3 +563,100 @@ class UserCreateReservationView(CreateAPIView):
         self.perform_create(serializer)
         headers = self.get_success_headers(serializer.data)
         return Response(serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+
+@extend_schema(
+    summary="Update a parking slot (partial)",
+    description=(
+        "Operator or manager can update slot status/type/width. "
+        "Supports partial updates via PATCH."
+    ),
+    request=SlotUpdateSerializer,
+    responses={200: SlotSerializer},
+)
+class SlotPartialUpdateView(UpdateAPIView):
+    """
+    PATCH /api/parking/slots/<int:slot_id>/
+
+    مثال Body:
+    {
+        "status": "AVAILABLE",
+        "slot_type": "VIP"
+    }
+
+    فقط فیلدهای ارسال‌شده آپدیت می‌شوند.
+    """
+    serializer_class = SlotUpdateSerializer
+    permission_classes = [IsAuthenticated]  # اگر می‌خواهی محدودتر کنی، مثلاً IsAdminOrManager یا IsOperator
+    lookup_field = 'slot_id'
+
+    def get_queryset(self):
+        # این‌جا می‌توانی محدودیت روی پارکینگ/نقش کاربر اعمال کنی
+        return Slot.objects.all()
+
+    def partial_update(self, request, *args, **kwargs):
+        """
+        برای وضوح در Swagger و رفتار API، متد PATCH را صریحاً تعریف می‌کنیم.
+        """
+        kwargs['partial'] = True
+        return super().update(request, *args, **kwargs)
+
+@extend_schema(
+    summary="Delete a reservation and free its slot",
+    description=(
+        "Deletes a reservation by ID and sets its slot status back to AVAILABLE. "
+        "Only the owner of the reservation can delete it."
+    ),
+    responses={
+        204: None,
+        404: OpenApiTypes.OBJECT,
+        403: OpenApiTypes.OBJECT,
+    },
+)
+class UserReservationDeleteView(DestroyAPIView):
+    """
+    DELETE /api/parking/reservations/<int:reservation_id>/
+
+    رفتار:
+    - رزرو متعلق به کاربر فعلی را پیدا می‌کند.
+    - slot مربوط به آن رزرو را آزاد می‌کند (status='AVAILABLE') — اگر منطق دیگری داری می‌توانی عوضش کنی.
+    - خود رزرو را حذف می‌کند.
+    """
+    permission_classes = [IsAuthenticated]
+    lookup_field = 'reservation_id'
+
+    def get_queryset(self):
+        # فقط رزروهای خود کاربر را اجازه می‌دهیم
+        return Reservation.objects.filter(customer=self.request.user).select_related('slot')
+
+    @transaction.atomic
+    def perform_destroy(self, instance: Reservation):
+        slot = instance.slot
+
+        # آزاد کردن اسلات
+        if slot.status != 'AVAILABLE':
+            slot.status = 'AVAILABLE'
+            slot.save(update_fields=['status'])
+
+        # حذف خود رزرو
+        instance.delete()
+
+@extend_schema(
+    summary="Update an existing reservation (time & status)",
+    description=(
+        "Update start/end time and/or status of an existing reservation belonging to the current user. "
+        "Recalculates pricing for the new time range and prevents overlapping reservations on the same slot."
+    ),
+    request=UserUpdateReservationSerializer,
+    responses={200: UserUpdateReservationSerializer},
+)
+class UserReservationUpdateView(UpdateAPIView):
+    serializer_class = UserUpdateReservationSerializer
+    permission_classes = [IsAuthenticated]
+    lookup_field = 'reservation_id'
+
+    def get_queryset(self):
+        return Reservation.objects.filter(customer=self.request.user).select_related('slot')
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
