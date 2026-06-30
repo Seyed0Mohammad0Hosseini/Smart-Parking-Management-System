@@ -24,7 +24,6 @@ export interface ParkingLot {
   name: string;
   capacity: number;
   occupied: number;
-  floors: number;
   status: 'active' | 'inactive';
   pricing: number; // hourly rate in Tomans
   address: string;

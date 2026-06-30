@@ -37,13 +37,12 @@ export const EditParkingLot: React.FC = () => {
   // States
   const [name, setName] = useState('');
   const [capacity, setCapacity] = useState('200');
-  const [floors, setFloors] = useState('3');
   const [pricing, setPricing] = useState('7000');
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
   const [lat, setLat] = useState('35.7725');
   const [lng, setLng] = useState('51.4116');
-  const [imageUrl, setImageUrl] = useState('https://images.unsplash.com/photo-1590674899484-d5640e854abe?auto=format&fit=crop&w=600&h=400&q=80');
+  const [imageFile, setImageFile] = useState<File | string | null>(null);
   
   const [operators, setOperators] = useState<Operator[]>([]);
   const [selectedOperators, setSelectedOperators] = useState<string[]>([]);
@@ -61,13 +60,14 @@ export const EditParkingLot: React.FC = () => {
       parkingLotsApi.get(id).then(lot => {
         setName(lot.name);
         setCapacity(lot.capacity.toString());
-        setFloors(lot.floors.toString());
         setPricing(lot.pricing.toString());
         setAddress(lot.address);
-        setPhone(lot.phone);
+        setPhone(lot.phone || '');
         setLat(lot.coords[0].toString());
         setLng(lot.coords[1].toString());
-        setImageUrl(lot.image || '');
+        if (lot.image) {
+          setImageFile(lot.image);
+        }
         if (lot.operators) {
           setSelectedOperators(lot.operators);
         }
@@ -102,13 +102,12 @@ export const EditParkingLot: React.FC = () => {
       await parkingLotsApi.update(id!, {
         name,
         capacity: parseInt(capacity, 10),
-        floors: parseInt(floors, 10),
         pricing: parseInt(pricing, 10),
         address,
         phone,
         coords: [parseFloat(lat), parseFloat(lng)],
         operators: selectedOperators,
-        image: imageUrl
+        ...(imageFile !== null ? { image: imageFile as any } : {})
       });
 
       navigate('/admin/home');
@@ -172,14 +171,7 @@ export const EditParkingLot: React.FC = () => {
               required
             />
 
-            <InputField
-              label="تعداد طبقات پارکینگ"
-              type="number"
-              placeholder="مثال: ۴"
-              value={floors}
-              onChange={(e) => setFloors(e.target.value)}
-              required
-            />
+
 
             <InputField
               label="نرخ ورودی و توقف هر ساعت (تومان)"
@@ -190,13 +182,22 @@ export const EditParkingLot: React.FC = () => {
               required
             />
 
-            <InputField
-              label="آدرس تصویر بنر پارکینگ (URL)"
-              placeholder="آدرس اینترنتی عکس"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              icon={<FileImage className="h-5 w-5" />}
-            />
+            <div className="space-y-1">
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">تصویر پارکینگ (تغییر عکس)</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files[0]) {
+                    setImageFile(e.target.files[0]);
+                  }
+                }}
+                className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500"
+              />
+              {typeof imageFile === 'string' && imageFile && (
+                <p className="text-xs text-slate-500 mt-1">عکس فعلی: {imageFile}</p>
+              )}
+            </div>
           </div>
 
           {/* Map Location Picker */}

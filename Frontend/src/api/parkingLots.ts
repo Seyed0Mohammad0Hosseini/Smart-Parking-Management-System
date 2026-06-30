@@ -8,7 +8,6 @@ const mapParkingLot = (data: any): ParkingLot => {
     name: data.parking_name,
     capacity: data.total_capacity,
     occupied: data.occupied_capacity || 0,
-    floors: data.floors_count || 1,
     status: data.is_open ? 'active' : 'inactive',
     pricing: data.pricing || 5000,
     address: data.address,
@@ -25,7 +24,8 @@ export const parkingLotsApi = {
       const response = await fetchWithAuth(`${API_BASE_URL}/parking/parkings/`);
       if (!response.ok) throw new Error('خطا در دریافت لیست پارکینگ‌ها');
       const resData = await response.json();
-      return (resData.data || []).map(mapParkingLot);
+      const list = resData.results !== undefined ? resData.results : resData;
+      return (list || []).map(mapParkingLot);
     } catch (error: any) {
       return Promise.reject(error);
     }
@@ -36,7 +36,7 @@ export const parkingLotsApi = {
       const response = await fetchWithAuth(`${API_BASE_URL}/parking/parkings/${id}/`);
       if (!response.ok) throw new Error('پارکینگ یافت نشد');
       const resData = await response.json();
-      return mapParkingLot(resData.data);
+      return mapParkingLot(resData);
     } catch (error: any) {
       return Promise.reject(error);
     }
@@ -44,23 +44,41 @@ export const parkingLotsApi = {
 
   add: async (lot: Omit<ParkingLot, 'id' | 'occupied'>): Promise<ParkingLot> => {
     try {
-      const payload = {
-        parking_name: lot.name,
-        address: lot.address,
-        total_capacity: lot.capacity,
-        latitude: lot.coords[0],
-        longitude: lot.coords[1],
-        is_open: lot.status === 'active',
-        phone_number: lot.phone,
-        image: lot.image
-      };
+      let bodyData: any;
+      
+      if (lot.image instanceof File) {
+        const formData = new FormData();
+        formData.append('parking_name', lot.name);
+        formData.append('address', lot.address);
+        formData.append('total_capacity', lot.capacity.toString());
+        if (lot.pricing) formData.append('pricing_amount', lot.pricing.toString());
+        formData.append('latitude', Number(lot.coords[0]).toFixed(8));
+        formData.append('longitude', Number(lot.coords[1]).toFixed(8));
+        formData.append('is_open', (lot.status === 'active').toString());
+        formData.append('phone_number', lot.phone);
+        formData.append('image', lot.image);
+        bodyData = formData;
+      } else {
+        bodyData = JSON.stringify({
+          parking_name: lot.name,
+          address: lot.address,
+          total_capacity: lot.capacity,
+          pricing_amount: lot.pricing,
+          latitude: Number(lot.coords[0]).toFixed(8),
+          longitude: Number(lot.coords[1]).toFixed(8),
+          is_open: lot.status === 'active',
+          phone_number: lot.phone,
+          ...(lot.image ? { image: lot.image } : {})
+        });
+      }
+
       const response = await fetchWithAuth(`${API_BASE_URL}/parking/parkings/`, {
         method: 'POST',
-        body: JSON.stringify(payload)
+        body: bodyData
       });
       if (!response.ok) throw new Error('خطا در ثبت پارکینگ');
       const resData = await response.json();
-      return mapParkingLot(resData.data);
+      return mapParkingLot(resData);
     } catch (error: any) {
       return Promise.reject(error);
     }
@@ -68,25 +86,46 @@ export const parkingLotsApi = {
 
   update: async (id: string, lot: Partial<ParkingLot>): Promise<ParkingLot> => {
     try {
-      const payload: any = {};
-      if (lot.name !== undefined) payload.parking_name = lot.name;
-      if (lot.address !== undefined) payload.address = lot.address;
-      if (lot.capacity !== undefined) payload.total_capacity = lot.capacity;
-      if (lot.coords) {
-        payload.latitude = lot.coords[0];
-        payload.longitude = lot.coords[1];
+      let bodyData: any;
+
+      if (lot.image instanceof File) {
+        const formData = new FormData();
+        if (lot.name !== undefined) formData.append('parking_name', lot.name);
+        if (lot.address !== undefined) formData.append('address', lot.address);
+        if (lot.capacity !== undefined) formData.append('total_capacity', lot.capacity.toString());
+        if (lot.pricing !== undefined) formData.append('pricing_amount', lot.pricing.toString());
+        if (lot.coords) {
+          formData.append('latitude', Number(lot.coords[0]).toFixed(8));
+          formData.append('longitude', Number(lot.coords[1]).toFixed(8));
+        }
+        if (lot.status !== undefined) formData.append('is_open', (lot.status === 'active').toString());
+        if (lot.phone !== undefined) formData.append('phone_number', lot.phone);
+        formData.append('image', lot.image);
+        bodyData = formData;
+      } else {
+        const payload: any = {};
+        if (lot.name !== undefined) payload.parking_name = lot.name;
+        if (lot.address !== undefined) payload.address = lot.address;
+        if (lot.capacity !== undefined) payload.total_capacity = lot.capacity;
+        if (lot.pricing !== undefined) payload.pricing_amount = lot.pricing;
+        if (lot.coords) {
+          payload.latitude = Number(lot.coords[0]).toFixed(8);
+          payload.longitude = Number(lot.coords[1]).toFixed(8);
+        }
+        if (lot.status !== undefined) payload.is_open = lot.status === 'active';
+        if (lot.phone !== undefined) payload.phone_number = lot.phone;
+        // Don't override image if it's not provided or is just the old string, unless it's explicitly cleared
+        if (lot.image === '') payload.image = ''; 
+        bodyData = JSON.stringify(payload);
       }
-      if (lot.status !== undefined) payload.is_open = lot.status === 'active';
-      if (lot.phone !== undefined) payload.phone_number = lot.phone;
-      if (lot.image !== undefined) payload.image = lot.image;
 
       const response = await fetchWithAuth(`${API_BASE_URL}/parking/parkings/${id}/`, {
         method: 'PATCH',
-        body: JSON.stringify(payload)
+        body: bodyData
       });
       if (!response.ok) throw new Error('خطا در ویرایش پارکینگ');
       const resData = await response.json();
-      return mapParkingLot(resData.data);
+      return mapParkingLot(resData);
     } catch (error: any) {
       return Promise.reject(error);
     }

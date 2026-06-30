@@ -79,7 +79,6 @@ export const ParkingLotInfo: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-bold">
-              <span>طبقات کل: {lot.floors}</span>
               <span>جای پارک آزاد: {lot.capacity - lot.occupied}</span>
             </div>
           </div>
@@ -94,15 +93,7 @@ export const ParkingLotInfo: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 rounded-lg shrink-0">
-                  <Building2 className="h-5 w-5" />
-                </div>
-                <div>
-                  <span className="text-xs text-slate-400 dark:text-slate-500 block">تعداد کل طبقات</span>
-                  <span className="font-extrabold text-slate-700 dark:text-slate-200">{lot.floors} طبقه</span>
-                </div>
-              </div>
+
 
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0">

@@ -35,9 +35,9 @@ export const AddParkingLot: React.FC = () => {
   
   // States
   const [name, setName] = useState('');
-  const [capacity, setCapacity] = useState('200');
-  const [floors, setFloors] = useState('3');
+  const [capacity, setCapacity] = useState('');
   const [pricing, setPricing] = useState('7000');
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
   const [lat, setLat] = useState('35.7725');
@@ -78,17 +78,16 @@ export const AddParkingLot: React.FC = () => {
       await parkingLotsApi.add({
         name,
         capacity: parseInt(capacity, 10),
-        floors: parseInt(floors, 10),
         pricing: parseInt(pricing, 10),
         status: 'active',
         address,
         phone,
         coords: [parseFloat(lat), parseFloat(lng)],
         operators: selectedOperators,
-        image: imageUrl
+        image: imageFile || undefined
       });
 
-      navigate('/admin/home');
+      navigate('/admin/parkings');
     } catch (err: any) {
       setErrorMsg(err.message || 'خطا در ثبت پارکینگ');
     } finally {
@@ -142,15 +141,6 @@ export const AddParkingLot: React.FC = () => {
             />
 
             <InputField
-              label="تعداد طبقات پارکینگ"
-              type="number"
-              placeholder="مثال: ۴"
-              value={floors}
-              onChange={(e) => setFloors(e.target.value)}
-              required
-            />
-
-            <InputField
               label="نرخ ورودی و توقف هر ساعت (تومان)"
               type="number"
               placeholder="مثال: ۶۰۰۰"
@@ -159,13 +149,19 @@ export const AddParkingLot: React.FC = () => {
               required
             />
 
-            <InputField
-              label="آدرس تصویر بنر پارکینگ (URL)"
-              placeholder="آدرس اینترنتی عکس"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              icon={<FileImage className="h-5 w-5" />}
-            />
+            <div className="space-y-1">
+              <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">تصویر پارکینگ</label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files[0]) {
+                    setImageFile(e.target.files[0]);
+                  }
+                }}
+                className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
           </div>
 
           {/* Map Location Picker */}

@@ -15,7 +15,7 @@ export const operatorsApi = {
 
   add: async (op: Omit<Operator, 'id' | 'rating' | 'startDate'>): Promise<Operator> => {
     try {
-      // Backend expects: username, password, first_name, last_name, email, phone_number, role (OPERATOR)
+      // Backend expects: username, password, first_name, last_name, email, phone_number, shift_work, parking_id
       const nameParts = op.name.split(' ');
       const payload = {
         username: op.username,
@@ -24,9 +24,8 @@ export const operatorsApi = {
         last_name: nameParts.slice(1).join(' ') || '',
         email: op.email,
         phone_number: op.phone,
-        role: 'OPERATOR',
-        shift_type: op.shift.toUpperCase(),
-        parking_id: op.parkingLotId
+        shift_work: op.shift.toUpperCase(),
+        ...(op.parkingLotId ? { parking_id: parseInt(op.parkingLotId, 10) } : {})
       };
       const response = await fetchWithAuth(`${API_BASE_URL}/auth/create-operator/`, {
         method: 'POST',
