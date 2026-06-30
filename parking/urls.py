@@ -8,7 +8,10 @@ from .views import (
     TrafficHistoryView,
     UserActiveReservationsView,
     UserReservationsHistoryView,
-    UserCreateReservationView
+    UserCreateReservationView,
+    UserReservationDeleteView,
+    SlotPartialUpdateView,
+    UserReservationUpdateView,
 )
 
 urlpatterns = [
@@ -22,5 +25,12 @@ urlpatterns = [
     path('traffic/history/', TrafficHistoryView.as_view(), name='traffic_history'),
     path('my/active-reservations/', UserActiveReservationsView.as_view(), name='user_active_reservations'),
     path('my/reservations/history/', UserReservationsHistoryView.as_view(), name='user_reservations_history'),
+    
+    
+    path('slots/<int:slot_id>/', SlotPartialUpdateView.as_view(), name='slot_partial_update'),
     path('reservations/', UserCreateReservationView.as_view(), name='user_create_reservation'),
+    path('reservations/<int:reservation_id>/', UserReservationUpdateView.as_view(), name='user_update_reservation'),
+    path('reservations/<int:reservation_id>/delete/', UserReservationDeleteView.as_view(), name='user_delete_reservation'),
+
+
 ]
