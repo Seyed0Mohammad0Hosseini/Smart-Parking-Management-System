@@ -98,17 +98,20 @@ class CreateOperatorSerializer(serializers.ModelSerializer):
  
     password = serializers.CharField(write_only=True, validators=[validate_password])
     shift_work = serializers.CharField(required=False, allow_blank=True)
-    parking_id = serializers.IntegerField(write_only=True, required=True)
+    parking_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
 
     class Meta:
         model = User
-        fields = ["username", "email", "phone_number", "password", "shift_work", "parking_id"]
+        fields = ["username", "email", "phone_number", "password", "first_name", "last_name", "shift_work", "parking_id"]
 
     def validate_parking_id(self, value):
         from parking.models import Parking, ManagedParking
         
         request = self.context.get("request")
         
+        if value is None:
+            return value
+            
         try:
             parking = Parking.objects.get(pk=value)
         except Parking.DoesNotExist:
@@ -130,9 +133,12 @@ class CreateOperatorSerializer(serializers.ModelSerializer):
         from parking.models import Parking
         
         shift_work = validated_data.pop("shift_work", None)
-        parking_id = validated_data.pop("parking_id")
+        parking_id = validated_data.pop("parking_id", None)
 
-        parking = Parking.objects.get(pk=parking_id)
+        parking = None
+        if parking_id:
+            parking = Parking.objects.get(pk=parking_id)
+
         operator_role = Role.objects.get(role_name="OPERATOR")
 
         user = User.objects.create_user(
@@ -140,6 +146,8 @@ class CreateOperatorSerializer(serializers.ModelSerializer):
             email=validated_data["email"],
             phone_number=validated_data["phone_number"],
             password=validated_data["password"],
+            first_name=validated_data.get("first_name", ""),
+            last_name=validated_data.get("last_name", ""),
             role=operator_role,
         )
 

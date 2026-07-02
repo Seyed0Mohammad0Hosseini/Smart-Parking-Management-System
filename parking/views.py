@@ -411,9 +411,10 @@ class AdminDashboardStatsView(APIView):
     def get(self, request):
         user = request.user
         
+        from django.db.models import Q
         lots = Parking.objects.all()
-        if getattr(user.role, 'name', None) == 'MANAGER':
-            lots = lots.filter(manager=user)
+        if getattr(user.role, 'role_name', None) == 'MANAGER':
+            lots = lots.filter(Q(manager=user) | Q(managers__manager__user=user)).distinct()
         
         total_capacity = sum(lot.total_capacity for lot in lots if lot.is_open)
         total_occupied = sum(lot.slots.filter(status='OCCUPIED').count() for lot in lots if lot.is_open)

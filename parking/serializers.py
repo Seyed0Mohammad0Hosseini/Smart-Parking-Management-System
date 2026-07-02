@@ -8,8 +8,8 @@ from math import ceil
 # SERIALIZERS 
 # ======================================================
 class ParkingSerializer(serializers.ModelSerializer):
-    floors_count = serializers.SerializerMethodField()
     pricing = serializers.SerializerMethodField()
+    pricing_amount = serializers.DecimalField(max_digits=10, decimal_places=2, write_only=True, required=False)
     occupied_capacity = serializers.SerializerMethodField()
 
     class Meta:
@@ -25,16 +25,15 @@ class ParkingSerializer(serializers.ModelSerializer):
             'is_open',
             'phone_number',
             'image',
-            'floors_count',
             'pricing',
+            'pricing_amount',
             'occupied_capacity',
             'created_at', 
             'updated_at'
         ]
-        read_only_fields = ['parking_id', 'created_at', 'updated_at', 'floors_count', 'pricing', 'occupied_capacity']
+        read_only_fields = ['parking_id', 'created_at', 'updated_at', 'pricing', 'occupied_capacity']
 
-    def get_floors_count(self, obj):
-        return obj.floors.count()
+
 
     def get_pricing(self, obj):
         rule = obj.pricing_rules.filter(is_active=True).first()
@@ -43,6 +42,71 @@ class ParkingSerializer(serializers.ModelSerializer):
     def get_occupied_capacity(self, obj):
         # Count slots that are OCCUPIED
         return obj.slots.filter(status='OCCUPIED').count()
+
+    def create(self, validated_data):
+        pricing_amount = validated_data.pop('pricing_amount', None)
+        parking = super().create(validated_data)
+        if pricing_amount is not None:
+            import datetime
+            PricingRule.objects.create(
+                parking=parking,
+                price_per_hour=pricing_amount,
+                hour_start=datetime.time(0, 0),
+                hour_end=datetime.time(23, 59),
+                is_active=True
+            )
+        
+        # Auto-create slots
+        from .models import Slot
+        if parking.total_capacity > 0:
+            slots_to_create = []
+            for i in range(parking.total_capacity):
+                slots_to_create.append(
+                    Slot(
+                        parking=parking,
+                        slot_number=f"S{i+1}",
+                        status="AVAILABLE"
+                    )
+                )
+            Slot.objects.bulk_create(slots_to_create)
+
+        return parking
+
+    def update(self, instance, validated_data):
+        pricing_amount = validated_data.pop('pricing_amount', None)
+        parking = super().update(instance, validated_data)
+        if pricing_amount is not None:
+            active_rule = parking.pricing_rules.filter(is_active=True).first()
+            if not active_rule or active_rule.price_per_hour != pricing_amount:
+                if active_rule:
+                    active_rule.is_active = False
+                    active_rule.save()
+                import datetime
+                PricingRule.objects.create(
+                    parking=parking,
+                    price_per_hour=pricing_amount,
+                    hour_start=datetime.time(0, 0),
+                    hour_end=datetime.time(23, 59),
+                    is_active=True
+                )
+        
+        # Check if capacity was increased and we need to add more slots
+        from .models import Slot
+        current_slots_count = parking.slots.count()
+        if parking.total_capacity > current_slots_count:
+            slots_to_create = []
+            for i in range(current_slots_count, parking.total_capacity):
+                slots_to_create.append(
+                    Slot(
+                        parking=parking,
+                        slot_number=f"S{i+1}",
+                        status="AVAILABLE"
+                    )
+                )
+            if slots_to_create:
+                Slot.objects.bulk_create(slots_to_create)
+                
+        return parking
 
 class SlotSerializer(serializers.ModelSerializer):
     parking_name = serializers.ReadOnlyField(source='parking.parking_name')

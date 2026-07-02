@@ -14,7 +14,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from django.shortcuts import get_object_or_404
 
-from .models import User
+from .models import User, OperatorProfile
 
 from .serializers import (
     RegisterCustomerSerializer,
@@ -294,10 +294,13 @@ class ListAllOperatorsView(APIView):
     permission_classes = [IsAuthenticated, IsAdminOrManager]
 
     def get(self, request):
-        if getattr(request.user.role, 'name', None) == 'ADMIN':
+        from django.db.models import Q
+        if getattr(request.user.role, 'role_name', None) == 'ADMIN':
             operators = OperatorProfile.objects.select_related('user', 'parking').all()
         else:
-            operators = OperatorProfile.objects.select_related('user', 'parking').filter(parking__manager=request.user)
+            operators = OperatorProfile.objects.select_related('user', 'parking').filter(
+                Q(parking__manager=request.user) | Q(parking__managers__manager__user=request.user)
+            ).distinct()
 
         data = []
         for op in operators:

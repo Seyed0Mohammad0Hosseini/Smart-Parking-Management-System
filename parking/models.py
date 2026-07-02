@@ -24,8 +24,8 @@ class Parking(models.Model):
     latitude = models.DecimalField(max_digits=10, decimal_places=8, null=True, blank=True, db_index=True)
     longitude = models.DecimalField(max_digits=11, decimal_places=8, null=True, blank=True, db_index=True)
     
-    phone_number = models.CharField(max_length=20, null=True, blank=True)
-    image = models.URLField(max_length=500, null=True, blank=True)
+    phone_number = models.CharField(max_length=15, null=True, blank=True)
+    image = models.ImageField(upload_to='parkings/', null=True, blank=True)
     
     is_open = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -70,29 +70,29 @@ class ManagedParking(models.Model):
 # ======================================================
 # 8.5. FLOORS
 # ======================================================
-class Floor(models.Model):
-    floor_id = models.AutoField(primary_key=True)
-    parking = models.ForeignKey(
-        Parking,
-        on_delete=models.CASCADE,
-        db_column='parking_id',
-        related_name='floors'
-    )
-    floor_name = models.CharField(max_length=50)
-    level_number = models.IntegerField()
-    total_capacity = models.IntegerField(default=0)
+# class Floor(models.Model):
+#     floor_id = models.AutoField(primary_key=True)
+#     parking = models.ForeignKey(
+#         Parking,
+#         on_delete=models.CASCADE,
+#         db_column='parking_id',
+#         related_name='floors'
+#     )
+#     floor_name = models.CharField(max_length=50)
+#     level_number = models.IntegerField()
+#     total_capacity = models.IntegerField(default=0)
     
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+#     created_at = models.DateTimeField(auto_now_add=True)
+#     updated_at = models.DateTimeField(auto_now=True)
 
-    class Meta:
-        db_table = 'floors'
-        constraints = [
-            models.UniqueConstraint(fields=['parking', 'level_number'], name='uq_parking_level_number'),
-        ]
+#     class Meta:
+#         db_table = 'floors'
+#         constraints = [
+#             models.UniqueConstraint(fields=['parking', 'level_number'], name='uq_parking_level_number'),
+#         ]
 
-    def __str__(self):
-        return f"{self.parking.parking_name} - {self.floor_name}"
+#     def __str__(self):
+#         return f"{self.parking.parking_name} - {self.floor_name}"
 
 # ======================================================
 # 9. SLOTS 
@@ -120,13 +120,13 @@ class Slot(models.Model):
         db_column='parking_id',
         related_name='slots'
     )
-    floor = models.ForeignKey(
-        Floor,
-        on_delete=models.CASCADE,
-        db_column='floor_id',
-        related_name='slots',
-        null=True, blank=True
-    )
+    # floor = models.ForeignKey(
+    #     Floor,
+    #     on_delete=models.CASCADE,
+    #     db_column='floor_id',
+    #     related_name='slots',
+    #     null=True, blank=True
+    # )
     slot_number = models.CharField(max_length=20, help_text='Slot number e.g. A12')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='AVAILABLE', db_index=True)
     slot_type = models.CharField(max_length=20, choices=SLOT_TYPE_CHOICES, default='STANDARD')
@@ -142,8 +142,8 @@ class Slot(models.Model):
         ]
 
     def __str__(self):
-        floor_info = self.floor.floor_name if self.floor else "No Floor"
-        return f"{self.parking.parking_name} - {self.slot_number} ({floor_info})"
+        # floor_info = self.floor.floor_name if self.floor else "No Floor"
+        return f"{self.parking.parking_name} - {self.slot_number}"
 
 
 # ======================================================
