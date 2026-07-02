@@ -1,0 +1,14 @@
+services:
+  plate-recognition:
+    build: .
+    image: smart-parking-plate-recognition:latest
+    working_dir: /app
+    environment:
+      ROBOFLOW_API_KEY: ${ROBOFLOW_API_KEY:-}
+    volumes:
+      - ./models:/app/models
+      - ./dataset:/app/dataset
+      - ./runs:/app/runs
+      - ./input:/app/input
+      - ./output:/app/output
+    command: ["python", "detect.py", "--help"]
