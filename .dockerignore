@@ -21,3 +21,6 @@ env/
 
 *.sqlite3
 *.log
+
+Frontend/
+node_modules/

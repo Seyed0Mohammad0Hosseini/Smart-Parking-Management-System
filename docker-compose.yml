@@ -12,3 +12,17 @@ services:
       - "8000:8000"
     environment:
       - DEBUG=True
+
+  frontend:
+    build: ./Frontend
+    container_name: smart_parking_frontend
+    restart: unless-stopped
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "5173:5173" 
+    environment:
+      - CHOKIDAR_USEPOLLING=true 
+    depends_on:
+      - web
