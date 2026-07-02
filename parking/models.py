@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.core.exceptions import ValidationError
 
 from django.db import models
 from django.conf import settings
@@ -37,6 +38,14 @@ class Parking(models.Model):
     def __str__(self):
         return self.parking_name
 
+    @property
+    def occupied_capacity(self):
+        """
+        Calculates the total occupied capacity of this parking
+        by counting all occupied slots across all floors.
+        """
+        return self.slots.filter(status='OCCUPIED').count()
+
 
 # ======================================================
 # 8. MANAGED_PARKING
@@ -67,32 +76,6 @@ class ManagedParking(models.Model):
     def __str__(self):
         return f"Manager: {self.manager_id} -> Parking: {self.parking.parking_name}"
     
-# ======================================================
-# 8.5. FLOORS
-# ======================================================
-# class Floor(models.Model):
-#     floor_id = models.AutoField(primary_key=True)
-#     parking = models.ForeignKey(
-#         Parking,
-#         on_delete=models.CASCADE,
-#         db_column='parking_id',
-#         related_name='floors'
-#     )
-#     floor_name = models.CharField(max_length=50)
-#     level_number = models.IntegerField()
-#     total_capacity = models.IntegerField(default=0)
-    
-#     created_at = models.DateTimeField(auto_now_add=True)
-#     updated_at = models.DateTimeField(auto_now=True)
-
-#     class Meta:
-#         db_table = 'floors'
-#         constraints = [
-#             models.UniqueConstraint(fields=['parking', 'level_number'], name='uq_parking_level_number'),
-#         ]
-
-#     def __str__(self):
-#         return f"{self.parking.parking_name} - {self.floor_name}"
 
 # ======================================================
 # 9. SLOTS 
@@ -120,14 +103,7 @@ class Slot(models.Model):
         db_column='parking_id',
         related_name='slots'
     )
-    # floor = models.ForeignKey(
-    #     Floor,
-    #     on_delete=models.CASCADE,
-    #     db_column='floor_id',
-    #     related_name='slots',
-    #     null=True, blank=True
-    # )
-    slot_number = models.CharField(max_length=20, help_text='Slot number e.g. A12')
+    slot_number = models.IntegerField(help_text='Slot number e.g. 1, 2, 3...')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='AVAILABLE', db_index=True)
     slot_type = models.CharField(max_length=20, choices=SLOT_TYPE_CHOICES, default='STANDARD')
     width = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True, help_text='Slot width in meters')
@@ -142,7 +118,6 @@ class Slot(models.Model):
         ]
 
     def __str__(self):
-        # floor_info = self.floor.floor_name if self.floor else "No Floor"
         return f"{self.parking.parking_name} - {self.slot_number}"
 
 
@@ -217,10 +192,10 @@ class PricingRule(models.Model):
 
     def clean(self):
         """
-        Validate that hour_start < hour_end (CHECK constraint at Django level).
+        پیاده‌سازی اعتبارسنجی CHECK (hour_start < hour_end) در سطح جنگو
         """
         if self.hour_start and self.hour_end and self.hour_start >= self.hour_end:
-            raise ValidationError({'hour_end': 'End time must be after start time.'})
+            raise ValidationError({'hour_end': 'زمان پایان باید بعد از زمان شروع باشد.'})
 
     def save(self, *args, **kwargs):
         self.full_clean()

@@ -66,16 +66,12 @@ class CreateManagerSerializer(serializers.ModelSerializer):
 
     password = serializers.CharField(write_only=True, validators=[validate_password])
 
-    department = serializers.CharField(required=False, allow_blank=True)
-
     class Meta:
         model = User
-        fields = ["username", "email", "phone_number", "password", "department"]
+        fields = ["username", "email", "phone_number", "password"]
 
     @transaction.atomic
     def create(self, validated_data):
-
-        department = validated_data.pop("department", None)
 
         manager_role = Role.objects.get(role_name="MANAGER")
 
@@ -87,7 +83,7 @@ class CreateManagerSerializer(serializers.ModelSerializer):
             role=manager_role,
         )
 
-        ManagerProfile.objects.create(user=user, department=department)
+        ManagerProfile.objects.create(user=user)
 
         return user
 
