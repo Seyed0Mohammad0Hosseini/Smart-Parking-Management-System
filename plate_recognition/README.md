@@ -1,6 +1,6 @@
-# Phase 3 Plate Recognition
+# Plate Recognition
 
-This folder contains the Phase 3 license plate recognition code as an isolated package inside the main Smart Parking repository.
+This folder contains the license plate recognition code as an isolated package inside the main Smart Parking repository.
 
 ## What Is Included
 
