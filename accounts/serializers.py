@@ -23,6 +23,13 @@ class Base64ImageField(serializers.ImageField):
             raise serializers.ValidationError("Cannot upload image from URL")
         return super().to_internal_value(data)
 
+def validate_iranian_phone(value):
+    if not value:
+        return value
+    if not value.startswith("0") or len(value) != 11 or not value.isdigit():
+        raise serializers.ValidationError("شماره تلفن باید با 0 شروع شود، 11 رقم باشد و فقط شامل اعداد باشد.")
+    return value
+
 # ======================================================
 # REGISTER CUSTOMER
 # ======================================================
@@ -54,6 +61,10 @@ class RegisterCustomerSerializer(serializers.ModelSerializer):
 
         return value
 
+    def validate_phone_number(self, value):
+        validate_iranian_phone(value)
+        return value
+
     @transaction.atomic
     def create(self, validated_data):
 
@@ -83,6 +94,12 @@ class CreateManagerSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["username", "email", "phone_number", "password"]
+
+    def validate_phone_number(self, value):
+        validate_iranian_phone(value)
+        if User.objects.filter(phone_number=value).exists():
+            raise serializers.ValidationError("This phone number is already registered.")
+        return value
 
     @transaction.atomic
     def create(self, validated_data):
@@ -137,6 +154,12 @@ class CreateOperatorSerializer(serializers.ModelSerializer):
             if not (is_primary or has_access):
                 raise serializers.ValidationError("You are not the manager of this parking and cannot register operators for it.")
                 
+        return value
+
+    def validate_phone_number(self, value):
+        validate_iranian_phone(value)
+        if User.objects.filter(phone_number=value).exists():
+            raise serializers.ValidationError("This phone number is already registered.")
         return value
 
     @transaction.atomic
@@ -267,6 +290,7 @@ class UpdateUserProfileSerializer(serializers.ModelSerializer):
         return value
 
     def validate_phone_number(self, value):
+        validate_iranian_phone(value)
         if (
             User.objects.filter(phone_number=value)
             .exclude(user_id=self.instance.user_id)

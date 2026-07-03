@@ -93,7 +93,7 @@ export const Register: React.FC = () => {
         <InputField
           label="کلمه عبور"
           type="password"
-          placeholder="حداقل ۶ کاراکتر"
+          placeholder="حداقل ۸ کاراکتر"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           icon={<Lock className="h-5 w-5" />}

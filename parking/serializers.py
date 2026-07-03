@@ -3,6 +3,7 @@ from django.utils import timezone
 from .models import Parking, Slot, PricingRule, Reservation, TrafficRecord
 from vehicles.models import Vehicle
 from math import ceil
+from accounts.serializers import validate_iranian_phone
 
 # ======================================================
 # SERIALIZERS 
@@ -49,6 +50,9 @@ class ParkingSerializer(serializers.ModelSerializer):
     def get_occupied_capacity(self, obj):
         # Count vehicles currently inside the parking lot based on traffic records
         return obj.traffic_records.filter(status='INSIDE').count()
+
+    def validate_phone_number(self, value):
+        return validate_iranian_phone(value)
 
     def create(self, validated_data):
         pricing_amount = validated_data.pop('pricing_amount', None)
