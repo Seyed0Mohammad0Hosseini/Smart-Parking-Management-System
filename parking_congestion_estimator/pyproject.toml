@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "parking-congestion-estimator"
+version = "0.1.0"
+description = "Parking congestion estimation trained on real Birmingham parking occupancy data"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "joblib>=1.3",
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scikit-learn>=1.3"
+]
+
+[project.scripts]
+parking-congestion = "parking_congestion.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,8 @@
+services:
+  parking-congestion:
+    build: .
+    image: smart-parking-congestion
+    volumes:
+      - ./models:/app/models
+      - ./data:/app/data
+    command: python -m parking_congestion --help
