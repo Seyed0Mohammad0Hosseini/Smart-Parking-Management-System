@@ -51,7 +51,7 @@ class RegisterCustomerView(CreateAPIView):
         return Response(
             {
                 "status": "success",
-                "message": "Registration completed successfully.",
+                "message": "ثبت نام با موفقیت انجام شد.",
                 "data": serializer.data,
             },
             status=status.HTTP_201_CREATED,
@@ -95,7 +95,7 @@ class ProfileView(APIView):
         return Response(
             {
                 "status": "success",
-                "message": "Profile updated successfully.",
+                "message": "پروفایل با موفقیت بروزرسانی شد.",
                 "data": UserProfileSerializer(request.user).data
             },
             status=status.HTTP_200_OK
@@ -150,7 +150,7 @@ class DeleteUserView(DestroyAPIView):
 
         if user.user_id == request.user.user_id:
             return Response(
-                {"status": "error", "message": "Admin cannot delete their own account."},
+                {"status": "error", "message": "مدیر سیستم نمی‌تواند حساب خود را حذف کند."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -174,13 +174,13 @@ class SoftDeleteOperatorView(APIView):
 
         if getattr(user.role, 'role_name', None) != 'OPERATOR':
             return Response(
-                {"status": "error", "message": "You can only soft-delete operators."},
+                {"status": "error", "message": "شما فقط مجاز به حذف اپراتورها هستید."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
             
         if user.user_id == request.user.user_id:
             return Response(
-                {"status": "error", "message": "Cannot delete your own account."},
+                {"status": "error", "message": "شما نمی‌توانید حساب خودتان را حذف کنید."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -260,7 +260,7 @@ class ListParkingOperatorsView(APIView):
             
             if not is_assigned:
                 return Response(
-                    {"status": "error", "message": "You are not assigned to manage this parking and cannot view its operators."},
+                    {"status": "error", "message": "شما مجاز به مدیریت این پارکینگ و مشاهده اپراتورهای آن نیستید."},
                     status=status.HTTP_403_FORBIDDEN
                 )
         
@@ -299,7 +299,7 @@ class AssignOperatorToParkingView(APIView):
             
             if not (is_primary or is_assigned):
                 return Response(
-                    {"status": "error", "message": "You are not assigned to manage this parking and cannot assign operators to it."},
+                    {"status": "error", "message": "شما مجاز به مدیریت این پارکینگ و تخصیص اپراتور به آن نیستید."},
                     status=status.HTTP_403_FORBIDDEN
                 )
         
@@ -316,7 +316,7 @@ class AssignOperatorToParkingView(APIView):
         return Response(
             {
                 "status": "success",
-                "message": f"Operator {operator_user.username} successfully assigned to parking '{parking.parking_name}'."
+                "message": f"اپراتور {operator_user.username} با موفقیت به پارکینگ '{parking.parking_name}' تخصیص یافت."
             },
             status=status.HTTP_200_OK
         )

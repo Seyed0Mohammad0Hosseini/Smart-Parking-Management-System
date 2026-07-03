@@ -155,12 +155,12 @@ class ReservationSerializer(serializers.ModelSerializer):
 
         if start_time >= end_time:
             raise serializers.ValidationError({
-                "end_time": "Reservation end time must be after start time."
+                "end_time": "زمان پایان رزرو باید پس از زمان شروع باشد."
             })
 
         if start_time < timezone.now():
             raise serializers.ValidationError({
-                "start_time": "Cannot create a reservation in the past."
+                "start_time": "امکان ایجاد رزرو در زمان گذشته وجود ندارد."
             })
 
         overlapping_reservations = Reservation.objects.filter(
@@ -175,7 +175,7 @@ class ReservationSerializer(serializers.ModelSerializer):
 
         if overlapping_reservations.exists():
             raise serializers.ValidationError({
-                "slot": "This parking slot is already reserved for the selected time range."
+                "slot": "این جایگاه در بازه زمانی انتخاب شده از قبل رزرو شده است."
             })
 
         return attrs
@@ -247,12 +247,12 @@ class UserCreateReservationSerializer(serializers.ModelSerializer):
 
         if start_time >= end_time:
             raise serializers.ValidationError({
-                "end_time": "End time must be after start time."
+                "end_time": "زمان پایان رزرو باید پس از زمان شروع باشد."
             })
 
         if start_time < timezone.now():
             raise serializers.ValidationError({
-                "start_time": "Cannot create reservation in the past."
+                "start_time": "امکان ایجاد رزرو در زمان گذشته وجود ندارد."
             })
 
         # توجه: این‌جا دیگر slot نداریم، اسلات در ویو پیدا می‌شود؛
@@ -330,12 +330,12 @@ class UserUpdateReservationSerializer(serializers.ModelSerializer):
 
         if start_time >= end_time:
             raise serializers.ValidationError({
-                "end_time": "End time must be after start time."
+                "end_time": "زمان پایان رزرو باید پس از زمان شروع باشد."
             })
 
         if start_time < timezone.now():
             raise serializers.ValidationError({
-                "start_time": "Cannot move reservation to the past."
+                "start_time": "امکان انتقال رزرو به زمان گذشته وجود ندارد."
             })
 
         # --- چک همپوشانی روی همان slot در صورت تغییر بازه ---
@@ -349,7 +349,7 @@ class UserUpdateReservationSerializer(serializers.ModelSerializer):
 
         if overlapping_reservations.exists():
             raise serializers.ValidationError({
-                "slot": "This parking slot is already reserved for the selected time range."
+                "slot": "این جایگاه در بازه زمانی انتخاب شده از قبل رزرو شده است."
             })
 
         # --- اعتبارسنجی status (در صورت وجود) ---
@@ -358,7 +358,7 @@ class UserUpdateReservationSerializer(serializers.ModelSerializer):
             allowed_statuses = ['PENDING', 'CONFIRMED', 'ACTIVE', 'COMPLETED', 'CANCELLED']
             if new_status not in allowed_statuses:
                 raise serializers.ValidationError({
-                    "status": f"Invalid status. Allowed: {', '.join(allowed_statuses)}"
+                    "status": f"وضعیت نامعتبر است. وضعیت‌های مجاز: {', '.join(allowed_statuses)}"
                 })
 
             # این‌جا می‌توانی قوانین انتقال وضعیت را اعمال کنی
@@ -367,7 +367,7 @@ class UserUpdateReservationSerializer(serializers.ModelSerializer):
             # مثال: از COMPLETED یا CANCELLED دیگر نمی‌توان به ACTIVE رفت
             if current_status in ['COMPLETED', 'CANCELLED'] and new_status in ['ACTIVE', 'CONFIRMED', 'PENDING']:
                 raise serializers.ValidationError({
-                    "status": "Cannot change status of a completed/cancelled reservation back to active."
+                    "status": "امکان تغییر وضعیت رزرو پایان‌یافته یا لغو شده به فعال وجود ندارد."
                 })
 
         return attrs
@@ -481,7 +481,7 @@ class VehicleEntrySerializer(serializers.Serializer):
         normalized = value.strip().upper()
         if not Vehicle.objects.filter(plate_number=normalized).exists():
             raise serializers.ValidationError(
-                "No vehicle with this plate number is registered in the system."
+                "هیچ خودرویی با این پلاک در سیستم ثبت نشده است."
             )
         return normalized
 

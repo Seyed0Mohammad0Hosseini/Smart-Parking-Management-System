@@ -123,13 +123,13 @@ class NearbyParkingView(APIView):
             user_lng = float(request.query_params.get("lng"))
         except (TypeError, ValueError):
             return Response(
-                {"status": "error", "message": "lat and lng are required and must be valid numbers."},
+                {"status": "error", "message": "عرض و طول جغرافیایی الزامی است و باید اعداد معتبر باشند."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         if not (-90 <= user_lat <= 90 and -180 <= user_lng <= 180):
             return Response(
-                {"status": "error", "message": "Invalid latitude or longitude values."},
+                {"status": "error", "message": "مقادیر عرض یا طول جغرافیایی نامعتبر است."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -140,7 +140,7 @@ class NearbyParkingView(APIView):
 
         if radius_km <= 0 or radius_km > 50:
             return Response(
-                {"status": "error", "message": "radius must be greater than 0 and at most 50 kilometers."},
+                {"status": "error", "message": "شعاع باید بزرگتر از صفر و حداکثر ۵۰ کیلومتر باشد."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -260,7 +260,7 @@ class VehicleEntryView(APIView):
         operator_profile = request.user.operator_profile
         if not operator_profile.parking:
             return Response(
-                {"status": "error", "message": "You are not assigned to any parking lot."},
+                {"status": "error", "message": "شما به هیچ پارکینگی تخصیص داده نشده‌اید."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -336,7 +336,7 @@ class VehicleExitView(APIView):
         operator_profile = request.user.operator_profile
         if not operator_profile.parking:
             return Response(
-                {"status": "error", "message": "You are not assigned to any parking lot."},
+                {"status": "error", "message": "شما به هیچ پارکینگی تخصیص داده نشده‌اید."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
