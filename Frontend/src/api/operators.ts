@@ -7,7 +7,14 @@ export const operatorsApi = {
       const response = await fetchWithAuth(`${API_BASE_URL}/auth/operators/`);
       if (!response.ok) throw new Error('خطا در دریافت لیست اپراتورها');
       const resData = await response.json();
-      return resData.data || [];
+      const ops = resData.data || [];
+      return ops.map((op: any) => {
+        if (op.startDate && op.startDate.includes('-')) {
+          // If it's Gregorian (YYYY-MM-DD)
+          op.startDate = new Date(op.startDate).toLocaleDateString('fa-IR');
+        }
+        return op;
+      });
     } catch (error: any) {
       return Promise.reject(error);
     }
