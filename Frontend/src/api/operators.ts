@@ -13,13 +13,13 @@ export const operatorsApi = {
     }
   },
 
-  add: async (op: Omit<Operator, 'id' | 'rating' | 'startDate'>): Promise<Operator> => {
+  add: async (op: Omit<Operator, 'id' | 'rating' | 'startDate'> & { password?: string }): Promise<Operator> => {
     try {
       // Backend expects: username, password, first_name, last_name, email, phone_number, shift_work, parking_id
       const nameParts = op.name.split(' ');
       const payload = {
         username: op.username,
-        password: op.username + '123!', // Default password
+        password: op.password || (op.username + '123!'), // Use provided password or default
         first_name: nameParts[0] || '',
         last_name: nameParts.slice(1).join(' ') || '',
         email: op.email,
@@ -76,7 +76,7 @@ export const operatorsApi = {
 
   delete: async (id: string): Promise<{ success: boolean }> => {
     try {
-      const response = await fetchWithAuth(`${API_BASE_URL}/auth/delete-user/${id}/`, {
+      const response = await fetchWithAuth(`${API_BASE_URL}/auth/delete-operator/${id}/`, {
         method: 'DELETE'
       });
       if (!response.ok) throw new Error('خطا در حذف اپراتور');

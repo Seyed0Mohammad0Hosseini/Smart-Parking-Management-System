@@ -456,8 +456,8 @@ class AdminDashboardStatsView(APIView):
             lots = lots.filter(Q(manager=user) | Q(managers__manager__user=user)).distinct()
         
         total_capacity = sum(lot.total_capacity for lot in lots if lot.is_open)
-        total_occupied = sum(lot.slots.filter(status='OCCUPIED').count() for lot in lots if lot.is_open)
-        total_operators = OperatorProfile.objects.filter(parking__in=lots).count()
+        total_occupied = sum(lot.traffic_records.filter(status='INSIDE').count() for lot in lots if lot.is_open)
+        total_operators = OperatorProfile.objects.filter(parking__in=lots, user__is_active=True).count()
         
         reservations = Reservation.objects.filter(slot__parking__in=lots, status='COMPLETED')
         total_revenue = sum(res.final_price for res in reservations)

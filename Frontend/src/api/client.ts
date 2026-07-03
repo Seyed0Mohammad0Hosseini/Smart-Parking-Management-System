@@ -1,4 +1,4 @@
-export const API_BASE_URL = 'http://localhost:8000/api';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 // Simulated API network latency helper
 export const mockDelay = <T>(data: T, delayMs = 400): Promise<T> => {

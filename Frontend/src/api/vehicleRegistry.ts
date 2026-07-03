@@ -10,30 +10,38 @@ export const vehicleRegistryApi = {
       const resData = await response.json();
       const logs: LogRecord[] = [];
       
-      if (resData.data && Array.isArray(resData.data)) {
-        resData.data.forEach((record: any) => {
+      if (resData.results && Array.isArray(resData.results)) {
+        resData.results.forEach((record: any) => {
           if (record.entry_time) {
             logs.push({
-              id: `${record.id}_entry`,
-              plate: record.vehicle_plate_number,
+              id: `${record.record_id}_entry`,
+              plate: record.plate_number,
               type: 'entry',
               timestamp: new Date(record.entry_time).toLocaleString('fa-IR'),
-              operatorName: record.entry_operator_name || 'اپراتور'
-            });
+              _rawDate: new Date(record.entry_time).getTime(),
+              operatorName: record.entry_operator_username || 'اپراتور'
+            } as any);
           }
           if (record.exit_time) {
             logs.push({
-              id: `${record.id}_exit`,
-              plate: record.vehicle_plate_number,
+              id: `${record.record_id}_exit`,
+              plate: record.plate_number,
               type: 'exit',
               timestamp: new Date(record.exit_time).toLocaleString('fa-IR'),
-              operatorName: record.exit_operator_name || record.entry_operator_name || 'اپراتور'
-            });
+              _rawDate: new Date(record.exit_time).getTime(),
+              operatorName: record.exit_operator_username || record.entry_operator_username || 'اپراتور'
+            } as any);
           }
         });
       }
       
-      return logs; // Let it render as is, usually backend sorts by latest
+      // Sort by newest first and limit to 10
+      logs.sort((a: any, b: any) => b._rawDate - a._rawDate);
+      
+      return logs.slice(0, 10).map((log: any) => {
+        delete log._rawDate;
+        return log;
+      });
     } catch (error: any) {
       return Promise.reject(error);
     }

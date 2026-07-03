@@ -42,9 +42,9 @@ class Parking(models.Model):
     def occupied_capacity(self):
         """
         Calculates the total occupied capacity of this parking
-        by counting all occupied slots across all floors.
+        by counting all vehicles currently inside.
         """
-        return self.slots.filter(status='OCCUPIED').count()
+        return self.traffic_records.filter(status='INSIDE').count()
 
 
 # ======================================================

@@ -1,16 +1,16 @@
 # Byte-compiled / optimized / DLL files
-
 **pycache**/
 *.py[cod]
 *$py.class
 
 # Django
-
 db.sqlite3
 *.sqlite3
 media/
 staticfiles/
 
+**/migrations/*.py
+!**/migrations/__init__.py
 
 # Dependency directories
 node_modules/
@@ -30,7 +30,6 @@ pnpm-debug.log*
 lerna-debug.log*
 
 # Environment variables
-
 .env
 .env.*
 !.env.example
@@ -40,72 +39,57 @@ lerna-debug.log*
 *.tsbuildinfo
 
 # Virtual environments
-
 venv/
 env/
 ENV/
 .venv/
 
 # VS Code
-
 .vscode/
 
 # PyCharm
-
 .idea/
 
 # macOS
-
 .DS_Store
 
 # Windows
-
 Thumbs.db
 
 # Logs
-
 *.log
 
 # Coverage
-
 htmlcov/
 .coverage
 .coverage.*
 .pytest_cache/
 
 # Migrations cache
-
 *.pyc
 
 # Python build artifacts
-
 build/
 dist/
 *.egg-info/
 
 # Jupyter
-
 .ipynb_checkpoints/
 
 # mypy
-
 .mypy_cache/
 
 # Ruff
-
 .ruff_cache/
 
 # Django collectstatic
-
 static/
 
 # Secrets
-
 secrets.json
 *.pem
 *.key
 
 # Swagger / OpenAPI generated files
-
 schema.yml
 schema.json

@@ -44,17 +44,11 @@ export const EditParkingLot: React.FC = () => {
   const [lng, setLng] = useState('51.4116');
   const [imageFile, setImageFile] = useState<File | string | null>(null);
   
-  const [operators, setOperators] = useState<Operator[]>([]);
-  const [selectedOperators, setSelectedOperators] = useState<string[]>([]);
-  
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    // Load available operators
-    operatorsApi.list().then(setOperators).catch(console.error);
-    
     // Load existing parking lot data
     if (id) {
       parkingLotsApi.get(id).then(lot => {
@@ -68,9 +62,6 @@ export const EditParkingLot: React.FC = () => {
         if (lot.image) {
           setImageFile(lot.image);
         }
-        if (lot.operators) {
-          setSelectedOperators(lot.operators);
-        }
       }).catch(err => {
         setErrorMsg('پارکینگ یافت نشد.');
       }).finally(() => {
@@ -78,14 +69,6 @@ export const EditParkingLot: React.FC = () => {
       });
     }
   }, [id]);
-
-  const handleOperatorToggle = (opName: string) => {
-    if (selectedOperators.includes(opName)) {
-      setSelectedOperators(selectedOperators.filter(o => o !== opName));
-    } else {
-      setSelectedOperators([...selectedOperators, opName]);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +89,7 @@ export const EditParkingLot: React.FC = () => {
         address,
         phone,
         coords: [parseFloat(lat), parseFloat(lng)],
-        operators: selectedOperators,
+        operators: [],
         ...(imageFile !== null ? { image: imageFile as any } : {})
       });
 
@@ -245,34 +228,7 @@ export const EditParkingLot: React.FC = () => {
             required
           />
 
-          {/* Operator Assignments */}
-          <div className="space-y-3">
-            <label className="block text-sm font-bold text-slate-700 dark:text-slate-300">انتخاب اپراتورهای پارکینگ</label>
-            {operators.length === 0 ? (
-              <p className="text-xs text-slate-400">اپراتوری در سیستم ثبت نشده است.</p>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-200/60 dark:border-slate-700/50 max-h-40 overflow-y-auto">
-                {operators.map(op => (
-                  <label
-                    key={op.id}
-                    className={`flex items-center gap-2 p-2.5 rounded-lg border-2 cursor-pointer font-bold text-xs transition-all ${
-                      selectedOperators.includes(op.name)
-                        ? 'border-parkyar-dark dark:border-sky-500 bg-white dark:bg-slate-700 text-parkyar-dark dark:text-sky-400 shadow-sm'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-500 dark:text-slate-400 bg-white/50 dark:bg-slate-800/50'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedOperators.includes(op.name)}
-                      onChange={() => handleOperatorToggle(op.name)}
-                      className="rounded text-parkyar-dark focus:ring-parkyar-dark h-3.5 w-3.5"
-                    />
-                    <span>{op.name} ({op.shift === 'morning' ? 'صبح' : op.shift === 'evening' ? 'عصر' : 'شب'})</span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
+
 
           <div className="flex justify-end gap-3 pt-6 border-t border-slate-100 mt-8">
             <Button variant="outline" type="button" onClick={() => navigate('/admin/home')}>

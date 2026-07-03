@@ -10,6 +10,9 @@ from math import ceil
 
 class ParkingSerializer(serializers.ModelSerializer):
     occupied_capacity = serializers.ReadOnlyField()
+    pricing = serializers.SerializerMethodField()
+    pricing_amount = serializers.DecimalField(max_digits=10, decimal_places=2, write_only=True, required=False)
+    operators = serializers.SerializerMethodField()
 
     class Meta:
         model = Parking
@@ -27,21 +30,25 @@ class ParkingSerializer(serializers.ModelSerializer):
             'image',
             'pricing',
             'pricing_amount',
-            'occupied_capacity',
+            'operators',
             'created_at', 
             'updated_at'
         ]
-        read_only_fields = ['parking_id', 'created_at', 'updated_at', 'pricing', 'occupied_capacity']
+        read_only_fields = ['parking_id', 'created_at', 'updated_at', 'pricing', 'occupied_capacity', 'operators']
 
-
+    def get_operators(self, obj):
+        return [
+            f"{op.user.first_name or ''} {op.user.last_name or ''}".strip() or op.user.username 
+            for op in obj.operators.filter(user__is_active=True)
+        ]
 
     def get_pricing(self, obj):
         rule = obj.pricing_rules.filter(is_active=True).first()
         return float(rule.price_per_hour) if rule else 0
 
     def get_occupied_capacity(self, obj):
-        # Count slots that are OCCUPIED
-        return obj.slots.filter(status='OCCUPIED').count()
+        # Count vehicles currently inside the parking lot based on traffic records
+        return obj.traffic_records.filter(status='INSIDE').count()
 
     def create(self, validated_data):
         pricing_amount = validated_data.pop('pricing_amount', None)
@@ -56,19 +63,7 @@ class ParkingSerializer(serializers.ModelSerializer):
                 is_active=True
             )
         
-        # Auto-create slots
-        from .models import Slot
-        if parking.total_capacity > 0:
-            slots_to_create = []
-            for i in range(parking.total_capacity):
-                slots_to_create.append(
-                    Slot(
-                        parking=parking,
-                        slot_number=f"S{i+1}",
-                        status="AVAILABLE"
-                    )
-                )
-            Slot.objects.bulk_create(slots_to_create)
+
 
         return parking
 
@@ -110,8 +105,7 @@ class ParkingSerializer(serializers.ModelSerializer):
 
 class SlotSerializer(serializers.ModelSerializer):
     parking_name = serializers.ReadOnlyField(source='parking.parking_name')
-    floor_name = serializers.ReadOnlyField(source='floor.floor_name')
-
+    
     class Meta:
         model = Slot
         fields = ['slot_id', 'parking', 'parking_name', 'slot_number', 'status', 'slot_type']
@@ -413,7 +407,6 @@ class UserActiveReservationSerializer(serializers.ModelSerializer):
     parking_name = serializers.ReadOnlyField(source='slot.parking.parking_name')
     parking_address = serializers.ReadOnlyField(source='slot.parking.address')
     slot_number = serializers.ReadOnlyField(source='slot.slot_number')
-    zone_name = serializers.ReadOnlyField(source='slot.zone_name')
     vehicle_plate = serializers.ReadOnlyField(source='vehicle.plate_number')
 
     class Meta:
@@ -423,7 +416,6 @@ class UserActiveReservationSerializer(serializers.ModelSerializer):
             'parking_name',
             'parking_address',
             'slot_number',
-            'zone_name',
             'vehicle_plate',
             'start_time',
             'end_time',
@@ -435,7 +427,6 @@ class UserReservationHistorySerializer(serializers.ModelSerializer):
     parking_name = serializers.ReadOnlyField(source='slot.parking.parking_name')
     parking_address = serializers.ReadOnlyField(source='slot.parking.address')
     slot_number = serializers.ReadOnlyField(source='slot.slot_number')
-    zone_name = serializers.ReadOnlyField(source='slot.zone_name')
     vehicle_plate = serializers.ReadOnlyField(source='vehicle.plate_number')
     vehicle_brand = serializers.ReadOnlyField(source='vehicle.brand')
     vehicle_type = serializers.ReadOnlyField(source='vehicle.vehicle_type')
@@ -447,7 +438,6 @@ class UserReservationHistorySerializer(serializers.ModelSerializer):
             'parking_name',
             'parking_address',
             'slot_number',
-            'zone_name',
             'vehicle_plate',
             'vehicle_brand',
             'vehicle_type',

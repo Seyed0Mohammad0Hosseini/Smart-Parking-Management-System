@@ -13,12 +13,12 @@ export const authApi = {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+      const response = await fetch(`${API_BASE_URL}/auth/login/`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, password, role }),
       });
 
       if (!response.ok) {
@@ -42,12 +42,12 @@ export const authApi = {
 
       const user: User = {
         id: data.user.user_id.toString(),
-        name: data.user.first_name ? `${data.user.first_name} ${data.user.last_name}` : data.user.username,
+        name: data.user.first_name ? `${data.user.first_name} ${data.user.last_name}`.trim() : '',
         username: data.user.username,
         phone: data.user.phone_number,
         email: data.user.email,
         role: mappedRole,
-        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&h=150&q=80'
+        avatar: data.user.avatar ? (data.user.avatar.startsWith('http') ? data.user.avatar : `${API_BASE_URL.replace('/api', '')}${data.user.avatar}`) : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&h=150&q=80'
       };
 
       return {

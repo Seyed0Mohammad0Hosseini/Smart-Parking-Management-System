@@ -12,7 +12,7 @@ const mapParkingLot = (data: any): ParkingLot => {
     pricing: data.pricing || 5000,
     address: data.address,
     phone: data.phone_number || 'نامشخص',
-    operators: [], // Could be fetched separately if needed
+    operators: data.operators || [],
     coords: [parseFloat(data.latitude || '35.6997'), parseFloat(data.longitude || '51.3380')],
     image: data.image || 'https://images.unsplash.com/photo-1506521788723-8681148d29bf?auto=format&fit=crop&w=600&h=400&q=80'
   };

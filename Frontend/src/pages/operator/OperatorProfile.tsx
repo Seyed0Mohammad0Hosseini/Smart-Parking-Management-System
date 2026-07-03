@@ -11,6 +11,7 @@ export const OperatorProfile: React.FC = () => {
   const { user, updateProfile } = useAuth();
   const { showNotification } = useNotification();
   const [name, setName] = useState(user?.name || '');
+  const [username, setUsername] = useState(user?.username || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [email, setEmail] = useState(user?.email || '');
   const [password, setPassword] = useState('');
@@ -23,7 +24,7 @@ export const OperatorProfile: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      await updateProfile({ name, phone, email, ...(avatar ? { avatar } : {}) });
+      await updateProfile({ name, username, phone, email, ...(password ? { password } : {}), ...(avatar ? { avatar } : {}) });
       showNotification('تغییرات با موفقیت ذخیره شد.', 'success');
       setPassword('');
     } catch (err: any) {
@@ -52,7 +53,8 @@ export const OperatorProfile: React.FC = () => {
             />
             <span className="text-xs text-slate-400 dark:text-slate-500 mt-2">نام کاربری: {user?.username}</span>
           </div>
-          <InputField label="نام و نام خانوادگی" value={name} onChange={(e) => setName(e.target.value)} icon={<User className="h-5 w-5" />} required />
+          <InputField label="نام و نام خانوادگی" value={name} onChange={(e) => setName(e.target.value)} icon={<User className="h-5 w-5" />} />
+          <InputField label="نام کاربری" value={username} onChange={(e) => setUsername(e.target.value)} icon={<User className="h-5 w-5" />} required />
           <InputField label="شماره تلفن همراه" value={phone} onChange={(e) => setPhone(e.target.value)} icon={<Phone className="h-5 w-5" />} required />
           <InputField label="پست الکترونیکی" type="email" value={email} onChange={(e) => setEmail(e.target.value)} icon={<Mail className="h-5 w-5" />} />
           <InputField label="تغییر کلمه عبور" type="password" placeholder="کلمه عبور جدید" value={password} onChange={(e) => setPassword(e.target.value)} icon={<Lock className="h-5 w-5" />} />

@@ -19,6 +19,7 @@ from .views import (
     AssignOperatorToParkingView,
     ListAllOperatorsView,
     UpdateOperatorView,
+    SoftDeleteOperatorView,
 )
 
 urlpatterns = [
@@ -27,7 +28,7 @@ urlpatterns = [
     # ==================================================
     path("register/", RegisterCustomerView.as_view(), name="register"),
     # path("login/", CustomTokenObtainPairView.as_view(), name="login"),
-    path("login", CustomTokenObtainPairView.as_view(), name="login"),
+    path("login/", CustomTokenObtainPairView.as_view(), name="login"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("profile/", ProfileView.as_view(), name="profile"),
     # ==================================================
@@ -36,6 +37,7 @@ urlpatterns = [
     path("create-manager/", CreateManagerView.as_view(), name="create_manager"),
     path("create-operator/", CreateOperatorView.as_view(), name="create_operator"),
     path("delete-user/<int:user_id>/", DeleteUserView.as_view(), name="delete_user"),
+    path("delete-operator/<int:user_id>/", SoftDeleteOperatorView.as_view(), name="delete_operator"),
     path(
         "delete-own-account/", DeleteOwnAccountView.as_view(), name="delete_own_account"
     ),

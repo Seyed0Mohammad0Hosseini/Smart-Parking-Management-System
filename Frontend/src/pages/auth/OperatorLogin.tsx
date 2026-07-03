@@ -9,8 +9,8 @@ import { UserCheck, Lock, AlertCircle } from 'lucide-react';
 export const OperatorLogin: React.FC = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [username, setUsername] = useState('operator');
-  const [password, setPassword] = useState('operator');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [showSplash, setShowSplash] = useState(false);

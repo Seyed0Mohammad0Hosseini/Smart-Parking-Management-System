@@ -162,6 +162,36 @@ class DeleteUserView(DestroyAPIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 # ======================================================
+# SOFT DELETE OPERATOR (DEACTIVATE)
+# ADMIN OR MANAGER
+# ======================================================
+class SoftDeleteOperatorView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOrManager]
+
+    def delete(self, request, user_id, *args, **kwargs):
+        from django.shortcuts import get_object_or_404
+        user = get_object_or_404(User, user_id=user_id)
+
+        if getattr(user.role, 'role_name', None) != 'OPERATOR':
+            return Response(
+                {"status": "error", "message": "You can only soft-delete operators."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+            
+        if user.user_id == request.user.user_id:
+            return Response(
+                {"status": "error", "message": "Cannot delete your own account."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        username = user.username
+        user.is_active = False
+        user.save()
+        logger.info(f"Operator {username} deactivated (soft deleted) by {request.user.username}.")
+
+        return Response({"status": "success", "message": f"Operator {username} deactivated successfully."}, status=status.HTTP_200_OK)
+
+# ======================================================
 # DELETE OWN ACCOUNT
 # CUSTOMER / MANAGER / OPERATOR
 # ======================================================
@@ -261,12 +291,13 @@ class AssignOperatorToParkingView(APIView):
         parking = get_object_or_404(Parking, pk=parking_id)
         
         if request.user.role.role_name == "MANAGER":
+            is_primary = (parking.manager.user_id == request.user.user_id)
             is_assigned = ManagedParking.objects.filter(
                 manager=request.user.manager_profile,
                 parking=parking
             ).exists()
             
-            if not is_assigned:
+            if not (is_primary or is_assigned):
                 return Response(
                     {"status": "error", "message": "You are not assigned to manage this parking and cannot assign operators to it."},
                     status=status.HTTP_403_FORBIDDEN
@@ -296,25 +327,27 @@ class ListAllOperatorsView(APIView):
     def get(self, request):
         from django.db.models import Q
         if getattr(request.user.role, 'role_name', None) == 'ADMIN':
-            operators = OperatorProfile.objects.select_related('user', 'parking').all()
+            operators = OperatorProfile.objects.select_related('user', 'parking').filter(user__is_active=True)
         else:
             operators = OperatorProfile.objects.select_related('user', 'parking').filter(
-                Q(parking__manager=request.user) | Q(parking__managers__manager__user=request.user)
+                (Q(parking__manager=request.user) | Q(parking__managers__manager__user=request.user)) & Q(user__is_active=True)
             ).distinct()
 
         data = []
         for op in operators:
+            full_name = f"{op.user.first_name or ''} {op.user.last_name or ''}".strip()
             data.append({
-                "id": str(op.user.id),
-                "name": op.user.get_full_name() or op.user.username,
+                "id": str(op.user.user_id),
+                "name": full_name if full_name else op.user.username,
                 "username": op.user.username,
                 "phone": getattr(op.user, 'phone_number', ''),
                 "email": op.user.email,
                 "parkingLotId": str(op.parking.parking_id) if op.parking else None,
                 "parkingLotName": op.parking.parking_name if op.parking else None,
-                "shift": op.shift_type.lower() if op.shift_type else 'morning',
+                "shift": op.shift_work.lower() if op.shift_work else 'morning',
                 "rating": 5.0,
-                "startDate": op.user.date_joined.strftime('%Y-%m-%d')
+                "startDate": op.user.date_joined.strftime('%Y-%m-%d'),
+                "avatar": request.build_absolute_uri(op.user.avatar.url) if op.user.avatar else None
             })
         return Response({"success": True, "data": data})
 

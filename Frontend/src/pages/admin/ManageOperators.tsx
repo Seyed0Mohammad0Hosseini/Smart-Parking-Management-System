@@ -65,6 +65,7 @@ export const ManageOperators: React.FC = () => {
       await operatorsApi.add({
         name,
         username,
+        password,
         phone,
         email,
         parkingLotId,
@@ -154,29 +155,33 @@ export const ManageOperators: React.FC = () => {
                 <div className="flex gap-3">
                   <div>
                     <h3 className="font-extrabold text-lg text-slate-800 dark:text-slate-100">{op.name}</h3>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">@{op.username}</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 font-medium text-left" dir="ltr">@{op.username}</p>
                   </div>
-                  <div className="w-12 h-12 bg-parkyar-sidebar/60 dark:bg-slate-700 rounded-xl flex items-center justify-center text-2xl shadow-inner">
-                    👮
+                  <div className="w-12 h-12 bg-parkyar-sidebar/60 dark:bg-slate-700 rounded-xl flex items-center justify-center text-2xl shadow-inner overflow-hidden shrink-0 border border-slate-200 dark:border-slate-600">
+                    {op.avatar ? (
+                      <img src={op.avatar} alt={op.name} className="w-full h-full object-cover" />
+                    ) : (
+                      "👮"
+                    )}
                   </div>
                 </div>
               </div>
 
               {/* Contact and Assignment details */}
               <div className="py-4 space-y-2.5 text-sm text-slate-600">
-                <div className="flex items-center gap-2 justify-end">
-                  <span className="font-bold text-slate-700 dark:text-slate-300">{op.parkingLotName || 'عدم تخصیص'}</span>
-                  <span className="text-slate-400 text-xs">پارکینگ:</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-400 text-xs shrink-0">پارکینگ:</span>
+                  <span className="font-bold text-slate-700 dark:text-slate-300 truncate">{op.parkingLotName || 'عدم تخصیص'}</span>
                 </div>
-                <div className="flex items-center gap-2 justify-end">
-                  <span className="text-slate-700 dark:text-slate-300 font-medium">{getShiftLabel(op.shift)}</span>
-                  <span className="text-slate-400 text-xs">شیفت کاری:</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-400 text-xs shrink-0">شیفت کاری:</span>
+                  <span className="text-slate-700 dark:text-slate-300 font-medium truncate">{getShiftLabel(op.shift)}</span>
                 </div>
                 
                 <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/50">
-                  <div className="flex items-center gap-1.5 justify-end text-xs">
-                    <span className="dark:text-slate-400">{op.phone}</span>
-                    <Phone className="h-3.5 w-3.5 text-slate-400" />
+                  <div className="flex items-center gap-1.5 text-xs text-left justify-end">
+                    <span className="dark:text-slate-400" dir="ltr">{op.phone}</span>
+                    <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                   </div>
                   <div className="flex items-center gap-1.5 justify-end text-xs">
                     <span className="truncate max-w-[150px] dark:text-slate-400">{op.email || 'ثبت نشده'}</span>

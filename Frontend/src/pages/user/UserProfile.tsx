@@ -12,6 +12,7 @@ export const UserProfile: React.FC = () => {
   const { showNotification } = useNotification();
   
   const [name, setName] = useState(user?.name || '');
+  const [username, setUsername] = useState(user?.username || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [email, setEmail] = useState(user?.email || '');
   const [password, setPassword] = useState('');
@@ -28,8 +29,10 @@ export const UserProfile: React.FC = () => {
     try {
       await updateProfile({
         name,
+        username,
         phone,
         email,
+        ...(password ? { password } : {}),
         ...(avatar ? { avatar } : {})
       });
       showNotification('تغییرات با موفقیت ذخیره شد.', 'success');
@@ -69,6 +72,13 @@ export const UserProfile: React.FC = () => {
             label="نام و نام خانوادگی"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            icon={<User className="h-5 w-5" />}
+          />
+
+          <InputField
+            label="نام کاربری"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
             icon={<User className="h-5 w-5" />}
             required
           />

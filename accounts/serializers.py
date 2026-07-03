@@ -1,6 +1,9 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
+import base64
+import uuid
+from django.core.files.base import ContentFile
 
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -8,6 +11,17 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import Role, CustomerProfile, ManagerProfile, OperatorProfile
 
 User = get_user_model()
+
+class Base64ImageField(serializers.ImageField):
+    def to_internal_value(self, data):
+        if isinstance(data, str) and data.startswith('data:image'):
+            # format: data:image/jpeg;base64,<data>
+            format, imgstr = data.split(';base64,')
+            ext = format.split('/')[-1]
+            data = ContentFile(base64.b64decode(imgstr), name=f'{uuid.uuid4()}.{ext}')
+        elif isinstance(data, str) and data.startswith('http'):
+            raise serializers.ValidationError("Cannot upload image from URL")
+        return super().to_internal_value(data)
 
 # ======================================================
 # REGISTER CUSTOMER
@@ -114,12 +128,13 @@ class CreateOperatorSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("The specified parking lot was not found in the system.")
             
         if request and request.user.role.role_name == "MANAGER":
+            is_primary = (parking.manager.user_id == request.user.user_id)
             has_access = ManagedParking.objects.filter(
                 manager=request.user.manager_profile,
                 parking=parking
             ).exists()
             
-            if not has_access:
+            if not (is_primary or has_access):
                 raise serializers.ValidationError("You are not the manager of this parking and cannot register operators for it.")
                 
         return value
@@ -161,10 +176,11 @@ class CreateOperatorSerializer(serializers.ModelSerializer):
 class UserProfileSerializer(serializers.ModelSerializer):
 
     role = serializers.CharField(source="role.role_name", read_only=True)
+    avatar = serializers.ImageField(read_only=True)
 
     class Meta:
         model = User
-        fields = ["user_id", "username", "email", "phone_number", "role", "created_at"]
+        fields = ["user_id", "first_name", "last_name", "username", "email", "phone_number", "role", "avatar", "created_at"]
 
 # ======================================================
 # CUSTOM JWT LOGIN
@@ -180,16 +196,21 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return token
 
     def validate(self, attrs):
-
         data = super().validate(attrs)
 
-        data["user"] = {
-            "user_id": self.user.user_id,
-            "username": self.user.username,
-            "email": self.user.email,
-            "phone_number": self.user.phone_number,
-            "role": self.user.role.role_name,
-        }
+        request_role = self.initial_data.get('role')
+        if request_role:
+            role_map = {
+                'user': 'CUSTOMER',
+                'admin': 'MANAGER',
+                'operator': 'OPERATOR'
+            }
+            backend_role = role_map.get(request_role)
+            if backend_role and self.user.role.role_name != backend_role:
+                from rest_framework.exceptions import AuthenticationFailed
+                raise AuthenticationFailed('شما دسترسی ورود به این بخش را ندارید.')
+
+        data["user"] = UserProfileSerializer(self.user, context=self.context).data
 
         return data
 
@@ -200,6 +221,7 @@ class UpdateUserProfileSerializer(serializers.ModelSerializer):
     password = serializers.CharField(
         write_only=True, required=False, validators=[validate_password]
     )
+    avatar = Base64ImageField(required=False)
 
     class Meta:
         model = User
@@ -210,6 +232,7 @@ class UpdateUserProfileSerializer(serializers.ModelSerializer):
             "email",
             "phone_number",
             "password",
+            "avatar",
         ]
         extra_kwargs = {
             "first_name": {"required": False, "allow_blank": True},
@@ -231,6 +254,8 @@ class UpdateUserProfileSerializer(serializers.ModelSerializer):
         return value
 
     def validate_email(self, value):
+        if not value:
+            return None
         if (
             User.objects.filter(email=value)
             .exclude(user_id=self.instance.user_id)

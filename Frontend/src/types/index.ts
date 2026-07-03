@@ -57,6 +57,7 @@ export interface Operator {
   shift: 'morning' | 'evening' | 'night';
   rating: number; // 1-5
   startDate: string; // YYYY-MM-DD
+  avatar?: string | null;
 }
 
 export interface LogRecord {

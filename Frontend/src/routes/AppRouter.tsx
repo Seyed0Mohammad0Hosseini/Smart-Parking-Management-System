@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 // Layouts
 import AuthLayout from '../layouts/AuthLayout';
 import DashboardLayout from '../layouts/DashboardLayout';
+import ProtectedRoute from '../components/ProtectedRoute';
 
 // Auth Pages
 import UserLogin from '../pages/auth/UserLogin';
@@ -47,30 +48,36 @@ export const AppRouter: React.FC = () => {
         </Route>
 
         {/* User dashboard routes */}
-        <Route element={<DashboardLayout />}>
-          <Route path="/user/home" element={<UserHome />} />
-          <Route path="/user/vehicles" element={<VehicleManagement />} />
-          <Route path="/user/reserve" element={<ParkingReservation />} />
-          <Route path="/user/history" element={<ReservationHistory />} />
-          <Route path="/user/profile" element={<UserProfile />} />
-          <Route path="/user/support" element={<Support />} />
+        <Route element={<ProtectedRoute allowedRoles={['user']} />}>
+          <Route element={<DashboardLayout />}>
+            <Route path="/user/home" element={<UserHome />} />
+            <Route path="/user/vehicles" element={<VehicleManagement />} />
+            <Route path="/user/reserve" element={<ParkingReservation />} />
+            <Route path="/user/history" element={<ReservationHistory />} />
+            <Route path="/user/profile" element={<UserProfile />} />
+            <Route path="/user/support" element={<Support />} />
+          </Route>
         </Route>
 
         {/* Admin dashboard routes */}
-        <Route element={<DashboardLayout />}>
-          <Route path="/admin/home" element={<AdminDashboard />} />
-          <Route path="/admin/parking-lots/add" element={<AddParkingLot />} />
-          <Route path="/admin/parking-lots/edit/:id" element={<EditParkingLot />} />
-          <Route path="/admin/parking-lots/:id" element={<ParkingLotInfo />} />
-          <Route path="/admin/operators" element={<ManageOperators />} />
-          <Route path="/admin/operators/edit" element={<EditOperators />} />
-          <Route path="/admin/profile" element={<AdminProfile />} />
+        <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+          <Route element={<DashboardLayout />}>
+            <Route path="/admin/home" element={<AdminDashboard />} />
+            <Route path="/admin/parking-lots/add" element={<AddParkingLot />} />
+            <Route path="/admin/parking-lots/edit/:id" element={<EditParkingLot />} />
+            <Route path="/admin/parking-lots/:id" element={<ParkingLotInfo />} />
+            <Route path="/admin/operators" element={<ManageOperators />} />
+            <Route path="/admin/operators/edit" element={<EditOperators />} />
+            <Route path="/admin/profile" element={<AdminProfile />} />
+          </Route>
         </Route>
 
         {/* Operator dashboard routes */}
-        <Route element={<DashboardLayout />}>
-          <Route path="/operator/home" element={<OperatorDashboard />} />
-          <Route path="/operator/profile" element={<OperatorProfile />} />
+        <Route element={<ProtectedRoute allowedRoles={['operator']} />}>
+          <Route element={<DashboardLayout />}>
+            <Route path="/operator/home" element={<OperatorDashboard />} />
+            <Route path="/operator/profile" element={<OperatorProfile />} />
+          </Route>
         </Route>
 
         {/* Default redirect */}
