@@ -25,6 +25,9 @@ class Parking(models.Model):
     latitude = models.DecimalField(max_digits=10, decimal_places=8, null=True, blank=True, db_index=True)
     longitude = models.DecimalField(max_digits=11, decimal_places=8, null=True, blank=True, db_index=True)
     
+    phone_number = models.CharField(max_length=15, null=True, blank=True)
+    image = models.ImageField(upload_to='parkings/', null=True, blank=True)
+    
     is_open = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -39,9 +42,9 @@ class Parking(models.Model):
     def occupied_capacity(self):
         """
         Calculates the total occupied capacity of this parking
-        by counting all occupied slots across all floors.
+        by counting all vehicles currently inside.
         """
-        return self.slots.filter(status='OCCUPIED').count()
+        return self.traffic_records.filter(status='INSIDE').count()
 
 
 # ======================================================

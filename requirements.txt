@@ -1,12 +1,14 @@
 asgiref==3.11.1
 attrs==26.1.0
 Django==6.0.6
+django-cors-headers==4.9.0
 djangorestframework==3.17.1
 djangorestframework_simplejwt==5.5.1
 drf-spectacular==0.29.0
 inflection==0.5.1
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
+pillow==12.2.0
 PyJWT==2.13.0
 PyYAML==6.0.3
 referencing==0.37.0

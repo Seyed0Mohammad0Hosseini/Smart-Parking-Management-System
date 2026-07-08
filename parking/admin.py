@@ -26,8 +26,9 @@ class ManagedParkingAdmin(admin.ModelAdmin):
 
 @admin.register(Slot)
 class SlotAdmin(admin.ModelAdmin):
-    list_display = ('slot_number', 'parking', 'status', 'slot_type')
+    list_display = ('slot_id', 'slot_number', 'parking', 'status', 'slot_type')
     list_filter = ('status', 'slot_type', 'parking')
+    search_fields = ('slot_number', 'parking__parking_name')
     search_fields = ('slot_number', 'parking__parking_name')
 
 

@@ -12,10 +12,13 @@ from .views import (
     UserReservationDeleteView,
     SlotPartialUpdateView,
     UserReservationUpdateView,
+    UserReservationPayView,
+    AdminDashboardStatsView,
 )
 
 urlpatterns = [
     # Parking management
+    path('parkings/admin/stats/', AdminDashboardStatsView.as_view(), name='admin_stats'),
     path('parkings/nearby/', NearbyParkingView.as_view(), name='nearby-parkings'),
     path('parkings/', ParkingListCreateView.as_view(), name='parking_list_create'),
     path('parkings/<int:parking_id>/', ParkingRetrieveUpdateView.as_view(), name='parking_retrieve_update'),
@@ -31,6 +34,7 @@ urlpatterns = [
     path('reservations/', UserCreateReservationView.as_view(), name='user_create_reservation'),
     path('reservations/<int:reservation_id>/', UserReservationUpdateView.as_view(), name='user_update_reservation'),
     path('reservations/<int:reservation_id>/delete/', UserReservationDeleteView.as_view(), name='user_delete_reservation'),
+    path('reservations/<int:reservation_id>/pay/', UserReservationPayView.as_view(), name='user_pay_reservation'),
 
 
 ]

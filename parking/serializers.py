@@ -3,6 +3,7 @@ from django.utils import timezone
 from .models import Parking, Slot, PricingRule, Reservation, TrafficRecord
 from vehicles.models import Vehicle
 from math import ceil
+from accounts.serializers import validate_iranian_phone
 
 # ======================================================
 # SERIALIZERS 
@@ -10,6 +11,9 @@ from math import ceil
 
 class ParkingSerializer(serializers.ModelSerializer):
     occupied_capacity = serializers.ReadOnlyField()
+    pricing = serializers.SerializerMethodField()
+    pricing_amount = serializers.DecimalField(max_digits=10, decimal_places=2, write_only=True, required=False)
+    operators = serializers.SerializerMethodField()
 
     class Meta:
         model = Parking
@@ -22,15 +26,90 @@ class ParkingSerializer(serializers.ModelSerializer):
             'manager', 
             'latitude', 
             'longitude', 
-            'is_open', 
+            'is_open',
+            'phone_number',
+            'image',
+            'pricing',
+            'pricing_amount',
+            'operators',
             'created_at', 
             'updated_at'
         ]
-        read_only_fields = ['parking_id', 'created_at', 'updated_at']
+        read_only_fields = ['parking_id', 'created_at', 'updated_at', 'pricing', 'occupied_capacity', 'operators']
+
+    def get_operators(self, obj):
+        return [
+            f"{op.user.first_name or ''} {op.user.last_name or ''}".strip() or op.user.username 
+            for op in obj.operators.filter(user__is_active=True)
+        ]
+
+    def get_pricing(self, obj):
+        rule = obj.pricing_rules.filter(is_active=True).first()
+        return float(rule.price_per_hour) if rule else 0
+
+    def get_occupied_capacity(self, obj):
+        # Count vehicles currently inside the parking lot based on traffic records
+        return obj.traffic_records.filter(status='INSIDE').count()
+
+    def validate_phone_number(self, value):
+        return validate_iranian_phone(value)
+
+    def create(self, validated_data):
+        pricing_amount = validated_data.pop('pricing_amount', None)
+        parking = super().create(validated_data)
+        if pricing_amount is not None:
+            import datetime
+            PricingRule.objects.create(
+                parking=parking,
+                price_per_hour=pricing_amount,
+                hour_start=datetime.time(0, 0),
+                hour_end=datetime.time(23, 59),
+                is_active=True
+            )
+        
+
+
+        return parking
+
+    def update(self, instance, validated_data):
+        pricing_amount = validated_data.pop('pricing_amount', None)
+        parking = super().update(instance, validated_data)
+        if pricing_amount is not None:
+            active_rule = parking.pricing_rules.filter(is_active=True).first()
+            if not active_rule or active_rule.price_per_hour != pricing_amount:
+                if active_rule:
+                    active_rule.is_active = False
+                    active_rule.save()
+                import datetime
+                PricingRule.objects.create(
+                    parking=parking,
+                    price_per_hour=pricing_amount,
+                    hour_start=datetime.time(0, 0),
+                    hour_end=datetime.time(23, 59),
+                    is_active=True
+                )
+        
+        # Check if capacity was increased and we need to add more slots
+        from .models import Slot
+        current_slots_count = parking.slots.count()
+        if parking.total_capacity > current_slots_count:
+            slots_to_create = []
+            for i in range(current_slots_count, parking.total_capacity):
+                slots_to_create.append(
+                    Slot(
+                        parking=parking,
+                        slot_number=f"S{i+1}",
+                        status="AVAILABLE"
+                    )
+                )
+            if slots_to_create:
+                Slot.objects.bulk_create(slots_to_create)
+                
+        return parking
 
 class SlotSerializer(serializers.ModelSerializer):
     parking_name = serializers.ReadOnlyField(source='parking.parking_name')
-
+    
     class Meta:
         model = Slot
         fields = ['slot_id', 'parking', 'parking_name', 'slot_number', 'status', 'slot_type']
@@ -76,12 +155,12 @@ class ReservationSerializer(serializers.ModelSerializer):
 
         if start_time >= end_time:
             raise serializers.ValidationError({
-                "end_time": "Reservation end time must be after start time."
+                "end_time": "زمان پایان رزرو باید پس از زمان شروع باشد."
             })
 
         if start_time < timezone.now():
             raise serializers.ValidationError({
-                "start_time": "Cannot create a reservation in the past."
+                "start_time": "امکان ایجاد رزرو در زمان گذشته وجود ندارد."
             })
 
         overlapping_reservations = Reservation.objects.filter(
@@ -96,7 +175,7 @@ class ReservationSerializer(serializers.ModelSerializer):
 
         if overlapping_reservations.exists():
             raise serializers.ValidationError({
-                "slot": "This parking slot is already reserved for the selected time range."
+                "slot": "این جایگاه در بازه زمانی انتخاب شده از قبل رزرو شده است."
             })
 
         return attrs
@@ -168,12 +247,12 @@ class UserCreateReservationSerializer(serializers.ModelSerializer):
 
         if start_time >= end_time:
             raise serializers.ValidationError({
-                "end_time": "End time must be after start time."
+                "end_time": "زمان پایان رزرو باید پس از زمان شروع باشد."
             })
 
         if start_time < timezone.now():
             raise serializers.ValidationError({
-                "start_time": "Cannot create reservation in the past."
+                "start_time": "امکان ایجاد رزرو در زمان گذشته وجود ندارد."
             })
 
         # توجه: این‌جا دیگر slot نداریم، اسلات در ویو پیدا می‌شود؛
@@ -251,12 +330,12 @@ class UserUpdateReservationSerializer(serializers.ModelSerializer):
 
         if start_time >= end_time:
             raise serializers.ValidationError({
-                "end_time": "End time must be after start time."
+                "end_time": "زمان پایان رزرو باید پس از زمان شروع باشد."
             })
 
         if start_time < timezone.now():
             raise serializers.ValidationError({
-                "start_time": "Cannot move reservation to the past."
+                "start_time": "امکان انتقال رزرو به زمان گذشته وجود ندارد."
             })
 
         # --- چک همپوشانی روی همان slot در صورت تغییر بازه ---
@@ -270,7 +349,7 @@ class UserUpdateReservationSerializer(serializers.ModelSerializer):
 
         if overlapping_reservations.exists():
             raise serializers.ValidationError({
-                "slot": "This parking slot is already reserved for the selected time range."
+                "slot": "این جایگاه در بازه زمانی انتخاب شده از قبل رزرو شده است."
             })
 
         # --- اعتبارسنجی status (در صورت وجود) ---
@@ -279,7 +358,7 @@ class UserUpdateReservationSerializer(serializers.ModelSerializer):
             allowed_statuses = ['PENDING', 'CONFIRMED', 'ACTIVE', 'COMPLETED', 'CANCELLED']
             if new_status not in allowed_statuses:
                 raise serializers.ValidationError({
-                    "status": f"Invalid status. Allowed: {', '.join(allowed_statuses)}"
+                    "status": f"وضعیت نامعتبر است. وضعیت‌های مجاز: {', '.join(allowed_statuses)}"
                 })
 
             # این‌جا می‌توانی قوانین انتقال وضعیت را اعمال کنی
@@ -288,7 +367,7 @@ class UserUpdateReservationSerializer(serializers.ModelSerializer):
             # مثال: از COMPLETED یا CANCELLED دیگر نمی‌توان به ACTIVE رفت
             if current_status in ['COMPLETED', 'CANCELLED'] and new_status in ['ACTIVE', 'CONFIRMED', 'PENDING']:
                 raise serializers.ValidationError({
-                    "status": "Cannot change status of a completed/cancelled reservation back to active."
+                    "status": "امکان تغییر وضعیت رزرو پایان‌یافته یا لغو شده به فعال وجود ندارد."
                 })
 
         return attrs
@@ -332,7 +411,6 @@ class UserActiveReservationSerializer(serializers.ModelSerializer):
     parking_name = serializers.ReadOnlyField(source='slot.parking.parking_name')
     parking_address = serializers.ReadOnlyField(source='slot.parking.address')
     slot_number = serializers.ReadOnlyField(source='slot.slot_number')
-    zone_name = serializers.ReadOnlyField(source='slot.zone_name')
     vehicle_plate = serializers.ReadOnlyField(source='vehicle.plate_number')
 
     class Meta:
@@ -342,7 +420,6 @@ class UserActiveReservationSerializer(serializers.ModelSerializer):
             'parking_name',
             'parking_address',
             'slot_number',
-            'zone_name',
             'vehicle_plate',
             'start_time',
             'end_time',
@@ -354,7 +431,6 @@ class UserReservationHistorySerializer(serializers.ModelSerializer):
     parking_name = serializers.ReadOnlyField(source='slot.parking.parking_name')
     parking_address = serializers.ReadOnlyField(source='slot.parking.address')
     slot_number = serializers.ReadOnlyField(source='slot.slot_number')
-    zone_name = serializers.ReadOnlyField(source='slot.zone_name')
     vehicle_plate = serializers.ReadOnlyField(source='vehicle.plate_number')
     vehicle_brand = serializers.ReadOnlyField(source='vehicle.brand')
     vehicle_type = serializers.ReadOnlyField(source='vehicle.vehicle_type')
@@ -366,7 +442,6 @@ class UserReservationHistorySerializer(serializers.ModelSerializer):
             'parking_name',
             'parking_address',
             'slot_number',
-            'zone_name',
             'vehicle_plate',
             'vehicle_brand',
             'vehicle_type',
@@ -382,14 +457,24 @@ class UserReservationHistorySerializer(serializers.ModelSerializer):
 # ======================================================
 class NearbyParkingSerializer(serializers.ModelSerializer):
     distance_km = serializers.FloatField(read_only=True)
+    pricing = serializers.SerializerMethodField()
+    occupied_capacity = serializers.SerializerMethodField()
 
     class Meta:
         model = Parking
         fields = [
             'parking_id', 'parking_name', 'address',
             'latitude', 'longitude', 'total_capacity',
-            'is_open', 'distance_km',
+            'is_open', 'distance_km', 'pricing', 'occupied_capacity',
+            'phone_number', 'image'
         ]
+
+    def get_pricing(self, obj):
+        rule = obj.pricing_rules.filter(is_active=True).first()
+        return float(rule.price_per_hour) if rule else 5000
+
+    def get_occupied_capacity(self, obj):
+        return obj.traffic_records.filter(status='INSIDE').count()
 
 
 # ======================================================
@@ -406,7 +491,7 @@ class VehicleEntrySerializer(serializers.Serializer):
         normalized = value.strip().upper()
         if not Vehicle.objects.filter(plate_number=normalized).exists():
             raise serializers.ValidationError(
-                "No vehicle with this plate number is registered in the system."
+                "هیچ خودرویی با این پلاک در سیستم ثبت نشده است."
             )
         return normalized
 

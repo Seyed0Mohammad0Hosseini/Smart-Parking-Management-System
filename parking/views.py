@@ -30,6 +30,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from accounts.permissions import IsAdminOrManager, IsOperator
+from accounts.models import OperatorProfile
 
 logger = logging.getLogger(__name__)
 
@@ -122,13 +123,13 @@ class NearbyParkingView(APIView):
             user_lng = float(request.query_params.get("lng"))
         except (TypeError, ValueError):
             return Response(
-                {"status": "error", "message": "lat and lng are required and must be valid numbers."},
+                {"status": "error", "message": "عرض و طول جغرافیایی الزامی است و باید اعداد معتبر باشند."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         if not (-90 <= user_lat <= 90 and -180 <= user_lng <= 180):
             return Response(
-                {"status": "error", "message": "Invalid latitude or longitude values."},
+                {"status": "error", "message": "مقادیر عرض یا طول جغرافیایی نامعتبر است."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -139,7 +140,7 @@ class NearbyParkingView(APIView):
 
         if radius_km <= 0 or radius_km > 50:
             return Response(
-                {"status": "error", "message": "radius must be greater than 0 and at most 50 kilometers."},
+                {"status": "error", "message": "شعاع باید بزرگتر از صفر و حداکثر ۵۰ کیلومتر باشد."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -259,7 +260,7 @@ class VehicleEntryView(APIView):
         operator_profile = request.user.operator_profile
         if not operator_profile.parking:
             return Response(
-                {"status": "error", "message": "You are not assigned to any parking lot."},
+                {"status": "error", "message": "شما به هیچ پارکینگی تخصیص داده نشده‌اید."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -335,7 +336,7 @@ class VehicleExitView(APIView):
         operator_profile = request.user.operator_profile
         if not operator_profile.parking:
             return Response(
-                {"status": "error", "message": "You are not assigned to any parking lot."},
+                {"status": "error", "message": "شما به هیچ پارکینگی تخصیص داده نشده‌اید."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -439,6 +440,39 @@ class TrafficHistoryView(ListAPIView):
             )
 
         return qs
+
+# ======================================================
+# ADMIN DASHBOARD STATS
+# ======================================================
+class AdminDashboardStatsView(APIView):
+    permission_classes = [IsAdminOrManager]
+
+    def get(self, request):
+        user = request.user
+        
+        from django.db.models import Q
+        lots = Parking.objects.all()
+        if getattr(user.role, 'role_name', None) == 'MANAGER':
+            lots = lots.filter(Q(manager=user) | Q(managers__manager__user=user)).distinct()
+        
+        total_capacity = sum(lot.total_capacity for lot in lots if lot.is_open)
+        total_occupied = sum(lot.traffic_records.filter(status='INSIDE').count() for lot in lots if lot.is_open)
+        total_operators = OperatorProfile.objects.filter(parking__in=lots, user__is_active=True).count()
+        
+        reservations = Reservation.objects.filter(slot__parking__in=lots, status='COMPLETED')
+        total_revenue = sum(res.final_price for res in reservations)
+        
+        return Response({
+            "success": True,
+            "data": {
+                "totalLots": lots.count(),
+                "totalCapacity": total_capacity,
+                "totalOccupied": total_occupied,
+                "totalOperators": total_operators,
+                "totalRevenue": float(total_revenue),
+                "occupancyRate": round((total_occupied / total_capacity * 100) if total_capacity > 0 else 0)
+            }
+        })
 
 @extend_schema(
     summary="List active reservations of the current user",
@@ -639,6 +673,33 @@ class UserReservationDeleteView(DestroyAPIView):
 
         # حذف خود رزرو
         instance.delete()
+
+class UserReservationPayView(APIView):
+    """
+    POST /api/parking/reservations/<int:reservation_id>/pay/
+    Simulates a payment. Sets PENDING reservation to CONFIRMED.
+    """
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request, reservation_id):
+        try:
+            reservation = Reservation.objects.get(
+                reservation_id=reservation_id, 
+                customer=request.user
+            )
+        except Reservation.DoesNotExist:
+            return Response({'error': 'رزرو یافت نشد.'}, status=status.HTTP_404_NOT_FOUND)
+        
+        if reservation.status != 'PENDING':
+            return Response({'error': 'این رزرو قابل پرداخت نیست.'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # In a real app we'd integrate payment gateways here
+        # Simulated payment success:
+        reservation.status = 'CONFIRMED'
+        reservation.save(update_fields=['status'])
+        
+        return Response({'message': 'پرداخت با موفقیت انجام شد و رزرو شما تایید شد.'}, status=status.HTTP_200_OK)
 
 @extend_schema(
     summary="Update an existing reservation (time & status)",

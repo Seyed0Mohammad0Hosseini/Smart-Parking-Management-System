@@ -19,6 +19,8 @@ Including another URLconf
 
 from django.contrib import admin
 from django.urls import path, include
+from django.conf import settings
+from django.conf.urls.static import static
 
 from drf_spectacular.views import (
     SpectacularAPIView,
@@ -28,7 +30,8 @@ from drf_spectacular.views import (
 urlpatterns = [
     path("admin/", admin.site.urls),
     # Accounts API
-    path("api/accounts/", include("accounts.urls")),
+    # path("api/accounts/", include("accounts.urls")),
+    path("api/auth/", include("accounts.urls")),
     # Swagger
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
@@ -39,3 +42,6 @@ urlpatterns = [
     path("api/parking/", include("parking.urls")),
     path("api/vehicles/", include("vehicles.urls")),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

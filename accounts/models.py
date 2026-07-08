@@ -37,12 +37,13 @@ class UserManager(BaseUserManager):
         """
         Creates and saves a User with the given username, email and password.
         """
-        if not email:
-            raise ValueError("The Email field must be set")
         if not username:
             raise ValueError("The Username field must be set")
 
-        email = self.normalize_email(email)
+        if email:
+            email = self.normalize_email(email)
+        else:
+            email = None
         user = self.model(username=username, email=email, **extra_fields)
         user.set_password(password)  # Automatically hashes the password safely
         user.save(using=self._db)
@@ -75,8 +76,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     first_name = models.CharField(max_length=150, blank=True, null=True)
     last_name = models.CharField(max_length=150, blank=True, null=True)
     username = models.CharField(max_length=50, unique=True)
-    email = models.EmailField(max_length=100, unique=True)
+    email = models.EmailField(max_length=100, unique=True, null=True, blank=True)
     phone_number = models.CharField(max_length=15, unique=True)
+    avatar = models.ImageField(upload_to='avatars/', null=True, blank=True)
     
     # ForeignKey to Role table matching the SQL schema
     role = models.ForeignKey(Role, on_delete=models.RESTRICT, db_column="role_id")
@@ -96,7 +98,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     objects = UserManager()
 
     USERNAME_FIELD = "username"
-    REQUIRED_FIELDS = ["email"]
+    REQUIRED_FIELDS = []
 
     class Meta:
         db_table = "users"

@@ -11,14 +11,14 @@ class VehicleSerializer(serializers.ModelSerializer):
             'plate_number', 'vehicle_type', 'color', 'brand', 'is_default'
         ]
         extra_kwargs = {
-            'customer': {'write_only': True}
+            'customer': {'write_only': True, 'required': False}
         }
 
     def validate_plate_number(self, value):
         """
         Validate uniqueness of plate number (skip current instance on update).
         """
-        qs = Vehicle.objects.filter(plate_number=value)
+        qs = Vehicle.objects.filter(plate_number=value, is_active=True)
         if self.instance:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
