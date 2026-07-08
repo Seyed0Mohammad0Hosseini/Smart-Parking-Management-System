@@ -46,7 +46,7 @@ export const parkingLotsApi = {
     try {
       let bodyData: any;
       
-      if (lot.image instanceof File) {
+      if ((lot as any).image instanceof File) {
         const formData = new FormData();
         formData.append('parking_name', lot.name);
         formData.append('address', lot.address);
@@ -56,7 +56,7 @@ export const parkingLotsApi = {
         formData.append('longitude', Number(lot.coords[1]).toFixed(8));
         formData.append('is_open', (lot.status === 'active').toString());
         formData.append('phone_number', lot.phone);
-        formData.append('image', lot.image);
+        formData.append('image', lot.image as File);
         bodyData = formData;
       } else {
         bodyData = JSON.stringify({
@@ -88,7 +88,7 @@ export const parkingLotsApi = {
     try {
       let bodyData: any;
 
-      if (lot.image instanceof File) {
+      if ((lot as any).image instanceof File) {
         const formData = new FormData();
         if (lot.name !== undefined) formData.append('parking_name', lot.name);
         if (lot.address !== undefined) formData.append('address', lot.address);
@@ -100,7 +100,7 @@ export const parkingLotsApi = {
         }
         if (lot.status !== undefined) formData.append('is_open', (lot.status === 'active').toString());
         if (lot.phone !== undefined) formData.append('phone_number', lot.phone);
-        formData.append('image', lot.image);
+        formData.append('image', lot.image as File);
         bodyData = formData;
       } else {
         const payload: any = {};
@@ -131,11 +131,19 @@ export const parkingLotsApi = {
     }
   },
 
-  getNearby: async (): Promise<ParkingLot[]> => {
+  getNearby: async (lat?: number, lng?: number, radius: number = 3): Promise<ParkingLot[]> => {
     try {
-      // For simplicity, just call list() since we don't pass lat/lng here
-      return await parkingLotsApi.list();
+      if (lat === undefined || lng === undefined) {
+        // Fallback to listing all if coordinates aren't provided
+        return await parkingLotsApi.list();
+      }
+      const response = await fetchWithAuth(`${API_BASE_URL}/parking/parkings/nearby/?lat=${lat}&lng=${lng}&radius=${radius}`);
+      if (!response.ok) throw new Error('خطا در دریافت لیست پارکینگ‌های اطراف');
+      const resData = await response.json();
+      const list = resData.data !== undefined ? resData.data : (resData.results !== undefined ? resData.results : resData);
+      return (list || []).map(mapParkingLot);
     } catch (error: any) {
+      console.error(error);
       return Promise.reject(error);
     }
   }

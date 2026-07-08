@@ -85,15 +85,16 @@ export const VehicleManagement: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState<Vehicle | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form Fields
-  const [vehName, setVehName] = useState('');
+  const [vehBrand, setVehBrand] = useState('');
   const [vehPlateCity, setVehPlateCity] = useState('ایران ۶۸');
   const [vehPlateThree, setVehPlateThree] = useState('');
   const [vehPlateLetter, setVehPlateLetter] = useState('ب');
   const [vehPlateTwo, setVehPlateTwo] = useState('');
-  const [vehOwner, setVehOwner] = useState('');
+  const [vehColor, setVehColor] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
   const fetchVehicles = async () => {
@@ -117,12 +118,12 @@ export const VehicleManagement: React.FC = () => {
     setFormError(null);
 
     // Validate inputs
-    if (!vehName || !vehPlateThree || !vehPlateTwo || !vehOwner) {
+    if (!vehBrand || !vehPlateThree || !vehPlateTwo || !vehColor) {
       setFormError('تمامی فیلدها الزامی هستند.');
       return;
     }
 
-    if (!/^\d{3}$/.test(vehPlateThree) || !/^\d{2}$/.test(vehPlateTwo)) {
+    if (!/^[\d۰-۹]{3}$/.test(vehPlateThree) || !/^[\d۰-۹]{2}$/.test(vehPlateTwo)) {
       setFormError('پلاک وارد شده معتبر نیست. (اعداد ۳ رقمی و ۲ رقمی را بررسی کنید)');
       return;
     }
@@ -133,12 +134,12 @@ export const VehicleManagement: React.FC = () => {
     const finalPlate = `${vehPlateCity} - ${vehPlateThree} ${vehPlateLetter} ${vehPlateTwo}`;
 
     try {
-      await vehiclesApi.add(vehName, finalPlate, vehOwner);
+      await vehiclesApi.add(vehBrand, vehColor, finalPlate, 'CAR', false);
       // Reset form
-      setVehName('');
+      setVehBrand('');
       setVehPlateThree('');
       setVehPlateTwo('');
-      setVehOwner('');
+      setVehColor('');
       setShowAddModal(false);
       // Reload
       await fetchVehicles();
@@ -152,12 +153,13 @@ export const VehicleManagement: React.FC = () => {
   const handleDeleteConfirm = async () => {
     if (!showDeleteModal) return;
     setIsSubmitting(true);
+    setDeleteError(null);
     try {
-      await vehiclesApi.delete(showDeleteModal.id);
+      await vehiclesApi.delete(showDeleteModal.vehicle_id);
       setShowDeleteModal(null);
       await fetchVehicles();
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      setDeleteError(e.message || 'خطای سرور در حذف خودرو. لطفاً دوباره تلاش کنید.');
     } finally {
       setIsSubmitting(false);
     }
@@ -214,24 +216,19 @@ export const VehicleManagement: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in duration-300">
           {vehicles.map((v) => (
             <div
-              key={v.id}
+              key={v.vehicle_id}
               className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-md p-5 flex flex-col gap-4 hover:shadow-lg transition-shadow relative dir-rtl"
             >
               {/* Header: Name, Status, Delete */}
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700/50 pb-3">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="font-extrabold text-lg text-slate-800 dark:text-slate-100">{v.name}</h4>
-                  {v.status === 'approved' ? (
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full border border-emerald-100 dark:border-emerald-800/50">
-                      <CheckCircle className="h-3 w-3" />
-                      تایید شده
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30 px-2 py-0.5 rounded-full border border-amber-100 dark:border-amber-800/50">
-                      <Clock className="h-3 w-3" />
-                      در انتظار تایید
+                  <h4 className="font-extrabold text-lg text-slate-800 dark:text-slate-100">{v.brand} {v.color && `(${v.color})`}</h4>
+                  {v.is_default && (
+                    <span className="flex items-center gap-1 text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full border border-blue-100 dark:border-blue-800/50">
+                      خودروی پیش‌فرض
                     </span>
                   )}
+                  {/* Status omitted as it's not in backend */}
                 </div>
                 
                 <button
@@ -245,27 +242,20 @@ export const VehicleManagement: React.FC = () => {
 
               {/* Middle: License Plate visual */}
               <div className="flex flex-col items-center justify-center py-2">
-                <LicensePlate plate={v.plate} />
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-2 font-medium bg-slate-50 dark:bg-slate-900/50 px-2 py-0.5 rounded-md border border-slate-100 dark:border-slate-700">{v.plate}</span>
+                <LicensePlate plate={v.plate_number} />
+                <span className="text-[10px] text-slate-400 dark:text-slate-500 mt-2 font-medium bg-slate-50 dark:bg-slate-900/50 px-2 py-0.5 rounded-md border border-slate-100 dark:border-slate-700">{v.plate_number}</span>
               </div>
 
               {/* Footer: Owner and Debt */}
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-sm bg-slate-50/80 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700/50 rounded-xl p-3.5">
                 <div className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600"></span>
-                  مالک: <span className="font-semibold text-slate-700 dark:text-slate-200">{v.owner}</span>
+                  مالک: <span className="font-semibold text-slate-700 dark:text-slate-200">{v.customer_username}</span>
                 </div>
                 
                 <div className="flex items-center gap-1.5">
                   <span className="text-slate-500 dark:text-slate-400">بدهی:</span>
-                  {v.debt > 0 ? (
-                    <span className="font-bold text-red-600 dark:text-red-400 flex items-center gap-1">
-                      <CreditCard className="h-3.5 w-3.5" />
-                      {v.debt.toLocaleString('fa-IR')} تومان
-                    </span>
-                  ) : (
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">ندارد</span>
-                  )}
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">ندارد</span>
                 </div>
               </div>
             </div>
@@ -284,18 +274,18 @@ export const VehicleManagement: React.FC = () => {
           )}
 
           <InputField
-            label="نام و مدل خودرو"
-            placeholder="مثال: پژو ۲۰۶ تیپ ۵"
-            value={vehName}
-            onChange={(e) => setVehName(e.target.value)}
+            label="برند خودرو"
+            placeholder="مثال: پژو ۲۰۶"
+            value={vehBrand}
+            onChange={(e) => setVehBrand(e.target.value)}
             required
           />
 
           <InputField
-            label="نام کامل مالک خودرو"
-            placeholder="نام و نام خانوادگی مالک ثبت شده"
-            value={vehOwner}
-            onChange={(e) => setVehOwner(e.target.value)}
+            label="رنگ خودرو"
+            placeholder="مثال: سفید"
+            value={vehColor}
+            onChange={(e) => setVehColor(e.target.value)}
             required
           />
 
@@ -335,7 +325,7 @@ export const VehicleManagement: React.FC = () => {
                   maxLength={2}
                   placeholder="۱۲"
                   value={vehPlateTwo}
-                  onChange={(e) => setVehPlateTwo(e.target.value.replace(/\D/g, ''))}
+                  onChange={(e) => setVehPlateTwo(e.target.value.replace(/[^\d۰-۹]/g, ''))}
                   className="w-full text-center rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200 py-1.5 text-sm font-bold focus:ring-2 focus:ring-parkyar-accent"
                   required
                 />
@@ -392,7 +382,7 @@ export const VehicleManagement: React.FC = () => {
                   maxLength={3}
                   placeholder="۳۴۵"
                   value={vehPlateThree}
-                  onChange={(e) => setVehPlateThree(e.target.value.replace(/\D/g, ''))}
+                  onChange={(e) => setVehPlateThree(e.target.value.replace(/[^\d۰-۹]/g, ''))}
                   className="w-full text-center rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200 py-1.5 text-sm font-bold focus:ring-2 focus:ring-parkyar-accent"
                   required
                 />
@@ -415,8 +405,14 @@ export const VehicleManagement: React.FC = () => {
       {/* Delete Confirmation Modal */}
       <Modal isOpen={!!showDeleteModal} onClose={() => setShowDeleteModal(null)} title="حذف خودرو">
         <div className="space-y-4 py-2 text-right dir-rtl">
+          {deleteError && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-lg flex items-center gap-2 text-sm">
+              <AlertCircle className="h-5 w-5 shrink-0" />
+              <span>{deleteError}</span>
+            </div>
+          )}
           <p className="text-slate-600 text-sm leading-relaxed">
-            آیا از حذف خودروی <strong>{showDeleteModal?.name}</strong> با پلاک <strong>{showDeleteModal?.plate}</strong> اطمینان دارید؟ با حذف این خودرو، تاریخچه‌های متصل به آن حذف نخواهند شد ولی امکان رزرو جدید برای آن وجود نخواهد داشت.
+            آیا از حذف خودروی <strong>{showDeleteModal?.brand}</strong> با پلاک <strong>{showDeleteModal?.plate_number}</strong> اطمینان دارید؟ با حذف این خودرو، تاریخچه‌های متصل به آن حذف نخواهند شد ولی امکان رزرو جدید برای آن وجود نخواهد داشت.
           </p>
 
           <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">

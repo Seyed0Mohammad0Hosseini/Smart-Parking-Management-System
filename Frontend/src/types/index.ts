@@ -8,15 +8,17 @@ export interface User {
   email: string;
   role: UserRole;
   avatar?: string;
+  password?: string;
 }
 
 export interface Vehicle {
-  id: string;
-  name: string;
-  plate: string; // Format: 12ب345-99 (standard Persian plate format)
-  owner: string;
-  debt: number; // in Tomans
-  status: 'approved' | 'pending';
+  vehicle_id: string; // From backend
+  customer_username: string; // From backend owner
+  plate_number: string; // Format: 12ب345-99
+  brand: string;
+  color: string;
+  vehicle_type: string;
+  is_default: boolean;
 }
 
 export interface ParkingLot {
@@ -30,20 +32,21 @@ export interface ParkingLot {
   phone: string;
   operators: string[]; // Operator names or IDs
   coords: [number, number]; // Lat, Lng for Leaflet map
-  image?: string;
+  image?: any; // URL from backend or File for upload
 }
 
 export interface Reservation {
-  id: string;
-  parkingLotId: string;
-  parkingLotName: string;
-  vehicleId: string;
-  vehiclePlate: string;
-  date: string; // YYYY-MM-DD
-  timeRange: string; // e.g. "08:00 - 10:00"
-  cost: number; // in Tomans
-  status: 'active' | 'completed' | 'cancelled';
-  spotDetails?: string; // e.g. "طبقه ۳ - جایگاه A-27"
+  reservation_id: string;
+  parking_name: string;
+  parking_address: string;
+  slot_number: string;
+  vehicle_plate: string;
+  vehicle_brand?: string;
+  vehicle_type?: string;
+  start_time: string; // ISO format or formatted
+  end_time: string;
+  status: 'PENDING' | 'CONFIRMED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED';
+  final_price: number;
 }
 
 export interface Operator {

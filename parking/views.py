@@ -674,6 +674,33 @@ class UserReservationDeleteView(DestroyAPIView):
         # حذف خود رزرو
         instance.delete()
 
+class UserReservationPayView(APIView):
+    """
+    POST /api/parking/reservations/<int:reservation_id>/pay/
+    Simulates a payment. Sets PENDING reservation to CONFIRMED.
+    """
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request, reservation_id):
+        try:
+            reservation = Reservation.objects.get(
+                reservation_id=reservation_id, 
+                customer=request.user
+            )
+        except Reservation.DoesNotExist:
+            return Response({'error': 'رزرو یافت نشد.'}, status=status.HTTP_404_NOT_FOUND)
+        
+        if reservation.status != 'PENDING':
+            return Response({'error': 'این رزرو قابل پرداخت نیست.'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # In a real app we'd integrate payment gateways here
+        # Simulated payment success:
+        reservation.status = 'CONFIRMED'
+        reservation.save(update_fields=['status'])
+        
+        return Response({'message': 'پرداخت با موفقیت انجام شد و رزرو شما تایید شد.'}, status=status.HTTP_200_OK)
+
 @extend_schema(
     summary="Update an existing reservation (time & status)",
     description=(

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { parkingLotsApi } from '../../api/parkingLots';
 import { vehiclesApi } from '../../api/vehicles';
@@ -11,10 +11,11 @@ import Button from '../../components/Button';
 import InputField from '../../components/InputField';
 import SelectField from '../../components/SelectField';
 import Modal from '../../components/Modal';
-import DatePicker from 'react-multi-date-picker';
+import DatePicker, { DateObject } from 'react-multi-date-picker';
 import persian from 'react-date-object/calendars/persian';
 import persian_fa from 'react-date-object/locales/persian_fa';
-import { MapPin, Info, DollarSign, Calendar, Clock, CheckCircle2, Navigation, AlertCircle } from 'lucide-react';
+import { MapPin, Info, DollarSign, Calendar, Clock, CheckCircle2, Navigation, AlertCircle, Building2 } from 'lucide-react';
+import { API_BASE_URL } from '../../api/client';
 
 // Fix Leaflet marker icon asset issue in bundler
 const DefaultIcon = L.icon({
@@ -35,6 +36,16 @@ const ChangeMapCenter: React.FC<{ center: [number, number] }> = ({ center }) => 
   return null;
 };
 
+// Map click handler helper
+const MapEventsHandler: React.FC<{ onMapClick: (lat: number, lng: number) => void }> = ({ onMapClick }) => {
+  useMapEvents({
+    click(e) {
+      onMapClick(e.latlng.lat, e.latlng.lng);
+    },
+  });
+  return null;
+};
+
 export const ParkingReservation: React.FC = () => {
   const navigate = useNavigate();
   const [parkingLots, setParkingLots] = useState<ParkingLot[]>([]);
@@ -47,7 +58,7 @@ export const ParkingReservation: React.FC = () => {
   
   // Booking Form State
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
-  const [bookingDate, setBookingDate] = useState('');
+  const [bookingDate, setBookingDate] = useState<DateObject | null>(null);
   const [bookingDuration, setBookingDuration] = useState('2'); // default 2 hours
   const [bookingTime, setBookingTime] = useState('12:00');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -56,31 +67,99 @@ export const ParkingReservation: React.FC = () => {
   // Map settings
   const [mapCenter, setMapCenter] = useState<[number, number]>([35.7725, 51.4116]); // Tehran Milad Parking
   const [searchQuery, setSearchQuery] = useState('');
+  const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
+  const [searchTargetLocation, setSearchTargetLocation] = useState<[number, number] | null>(null);
+  const [isLocating, setIsLocating] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+
+  const handleMapClick = async (lat: number, lng: number) => {
+    const newLoc: [number, number] = [lat, lng];
+    setSearchTargetLocation(newLoc);
+    setMapCenter(newLoc);
+    try {
+      const nearbyLots = await parkingLotsApi.getNearby(lat, lng, 5); // 5km radius
+      setParkingLots(nearbyLots);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleLocateMe = () => {
+    if (!navigator.geolocation) {
+      alert('مرورگر شما از قابلیت مکان‌یابی پشتیبانی نمی‌کند.');
+      return;
+    }
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        const newLoc: [number, number] = [latitude, longitude];
+        setUserLocation(newLoc);
+        
+        // Also act as if we clicked on our own location
+        setSearchTargetLocation(newLoc);
+        setMapCenter(newLoc);
+        try {
+          const nearbyLots = await parkingLotsApi.getNearby(latitude, longitude, 5); // 5km radius
+          setParkingLots(nearbyLots);
+        } catch (e) {
+          console.error(e);
+        } finally {
+          setIsLocating(false);
+        }
+      },
+      (error) => {
+        console.error(error);
+        alert('خطا در یافتن موقعیت مکانی شما. لطفا دسترسی موقعیت را بررسی کنید.');
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true }
+    );
+  };
 
   useEffect(() => {
-    // Load parking lots and user vehicles
+    // Load ALL parking lots initially if location is not set
     parkingLotsApi.getNearby().then(setParkingLots).catch(console.error);
     vehiclesApi.list().then(data => {
-      const approved = data.filter(v => v.status === 'approved');
-      setVehicles(approved);
-      if (approved.length > 0) {
-        setSelectedVehicleId(approved[0].id);
+      setVehicles(data);
+      if (data.length > 0) {
+        setSelectedVehicleId(data[0].vehicle_id);
       }
     }).catch(console.error);
 
-    // DatePicker will handle initial value natively, no need to set Miladi string
-    setBookingDate('');
+    // DatePicker will handle initial value natively
+    setBookingDate(new DateObject({ calendar: persian, locale: persian_fa }));
   }, []);
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery) return;
+    
+    setIsSearching(true);
+    try {
+      // 1. Try to find local match first
+      const match = parkingLots.find(p => p.name.includes(searchQuery) || p.address.includes(searchQuery));
+      if (match) {
+        setMapCenter(match.coords);
+        setSelectedLot(match);
+        setIsSearching(false);
+        return;
+      }
 
-    // Simple search match
-    const match = parkingLots.find(p => p.name.includes(searchQuery) || p.address.includes(searchQuery));
-    if (match) {
-      setMapCenter(match.coords);
-      setSelectedLot(match);
+      // 2. Geocode using OpenStreetMap Nominatim
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery + ' تهران')}&limit=1`);
+      const data = await response.json();
+      if (data && data.length > 0) {
+        const lat = parseFloat(data[0].lat);
+        const lng = parseFloat(data[0].lon);
+        await handleMapClick(lat, lng);
+      } else {
+        alert('موقعیت مورد نظر در نقشه یافت نشد.');
+      }
+    } catch (err) {
+      console.error('Search error:', err);
+    } finally {
+      setIsSearching(false);
     }
   };
 
@@ -105,31 +184,35 @@ export const ParkingReservation: React.FC = () => {
     setIsSubmitting(true);
     setErrorMsg(null);
 
-    const vehicle = vehicles.find(v => v.id === selectedVehicleId);
+    const vehicle = vehicles.find(v => String(v.vehicle_id) === String(selectedVehicleId));
     if (!vehicle) return;
 
     const hours = parseInt(bookingDuration, 10);
     const totalCost = selectedLot.pricing * hours;
 
-    // Date is already in Persian format YYYY/MM/DD from DatePicker
-    const persianDate = bookingDate;
+    if (!bookingDate) {
+      setErrorMsg('لطفا تاریخ رزرو را مشخص کنید.');
+      setIsSubmitting(false);
+      return;
+    }
 
-    // Create timeRange: e.g. "12:00 - 14:00"
+    const baseDate = bookingDate.toDate();
     const startHour = parseInt(bookingTime.split(':')[0], 10);
-    const startMin = bookingTime.split(':')[1];
-    const endHour = (startHour + hours) % 24;
-    const timeRange = `${bookingTime} - ${String(endHour).padStart(2, '0')}:${startMin}`;
+    const startMin = parseInt(bookingTime.split(':')[1], 10);
+    
+    const startTime = new Date(baseDate);
+    startTime.setHours(startHour, startMin, 0, 0);
+    
+    const endTime = new Date(baseDate);
+    endTime.setHours(startHour + hours, startMin, 0, 0);
 
     try {
-      await reservationsApi.add({
-        parkingLotId: selectedLot.id,
-        parkingLotName: selectedLot.name,
-        vehicleId: vehicle.id,
-        vehiclePlate: vehicle.plate,
-        date: persianDate,
-        timeRange,
-        cost: totalCost
-      });
+      await reservationsApi.add(
+        selectedLot.id,
+        startTime.toISOString(),
+        endTime.toISOString(),
+        vehicle.vehicle_id
+      );
 
       setShowBookingModal(false);
       setShowSuccessModal(true);
@@ -146,19 +229,25 @@ export const ParkingReservation: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col relative">
       <PageHeader title="رزرو جای پارک جدید">
-        {/* Search bar */}
-        <form onSubmit={handleSearch} className="flex gap-2 dir-rtl">
-          <input
-            type="text"
-            placeholder="جستجوی پارکینگ..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-right bg-white focus:outline-none focus:ring-2 focus:ring-parkyar-accent"
-          />
-          <Button type="submit" variant="outline">
-            جستجو
+        {/* Search bar & Locate Me */}
+        <div className="flex gap-2 dir-rtl">
+          <form onSubmit={handleSearch} className="flex gap-2">
+            <input
+              type="text"
+              placeholder="جستجوی پارکینگ یا محله..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-right text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-parkyar-accent"
+            />
+            <Button type="submit" variant="outline" isLoading={isSearching}>
+              جستجو
+            </Button>
+          </form>
+          <Button type="button" onClick={handleLocateMe} isLoading={isLocating} variant="secondary" className="flex items-center gap-2">
+            <Navigation className="w-4 h-4" />
+            موقعیت من
           </Button>
-        </form>
+        </div>
       </PageHeader>
 
       {/* Main Split Grid */}
@@ -170,6 +259,41 @@ export const ParkingReservation: React.FC = () => {
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
+            <MapEventsHandler onMapClick={handleMapClick} />
+            {userLocation && (
+              <Marker
+                position={userLocation}
+                icon={L.divIcon({
+                  html: `<div style="width: 20px; height: 20px; background-color: #3b82f6; border: 3px solid white; border-radius: 50%; box-shadow: 0 0 10px rgba(0,0,0,0.5);"></div>`,
+                  className: '',
+                  iconSize: [20, 20],
+                  iconAnchor: [10, 10]
+                })}
+              >
+                <Popup>
+                  <div className="text-right dir-rtl font-sans p-1 font-bold text-sm">
+                    موقعیت فعلی شما
+                  </div>
+                </Popup>
+              </Marker>
+            )}
+            {searchTargetLocation && (
+              <Marker
+                position={searchTargetLocation}
+                icon={L.divIcon({
+                  html: `<div style="width: 20px; height: 20px; background-color: #ef4444; border: 3px solid white; border-radius: 50%; box-shadow: 0 0 10px rgba(0,0,0,0.5);"></div>`,
+                  className: '',
+                  iconSize: [20, 20],
+                  iconAnchor: [10, 10]
+                })}
+              >
+                <Popup>
+                  <div className="text-right dir-rtl font-sans p-1 font-bold text-sm">
+                    موقعیت جستجو
+                  </div>
+                </Popup>
+              </Marker>
+            )}
             {parkingLots.map((lot) => (
               <Marker
                 key={lot.id}
@@ -195,44 +319,55 @@ export const ParkingReservation: React.FC = () => {
         </div>
 
         {/* Details Panel (Right 1 col) */}
-        <div className="bg-slate-50/50 border border-slate-200 rounded-2xl p-6 flex flex-col justify-between text-right dir-rtl">
+        <div className="bg-slate-50/50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 flex flex-col justify-between text-right dir-rtl">
           {selectedLot ? (
             <div className="space-y-6">
               {/* Image & Title */}
               <div className="space-y-3">
-                <img
-                  src={selectedLot.image}
-                  alt={selectedLot.name}
-                  className="w-full h-40 object-cover rounded-xl shadow-sm border border-slate-200"
-                />
-                <h3 className="text-lg font-black text-slate-800">{selectedLot.name}</h3>
+                {selectedLot.image && selectedLot.image !== 'null' && selectedLot.image !== 'undefined' ? (
+                  <img
+                    src={selectedLot.image.startsWith('http') ? selectedLot.image : (selectedLot.image.startsWith('/') ? `${new URL(API_BASE_URL || 'http://localhost:8000').origin}${selectedLot.image}` : `${API_BASE_URL}${selectedLot.image}`)}
+                    alt={selectedLot.name}
+                    className="w-full h-40 object-cover rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1506521788723-8681148d29bf?auto=format&fit=crop&w=600&h=400&q=80';
+                    }}
+                  />
+                ) : (
+                  <div className="w-full h-40 bg-slate-100 dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-center justify-center">
+                    <Building2 className="w-12 h-12 text-slate-400 dark:text-slate-500" />
+                  </div>
+                )}
+                <h3 className="text-lg font-black text-slate-800 dark:text-slate-100">{selectedLot.name}</h3>
               </div>
 
               {/* Stats Grid */}
               <div className="grid grid-cols-2 gap-4">
-                <div className="bg-white p-3 rounded-xl border border-slate-100 shadow-sm">
-                  <span className="text-xs text-slate-400 block mb-1">ظرفیت خالی</span>
-                  <span className="font-extrabold text-slate-700 text-base">
-                    {selectedLot.capacity - selectedLot.occupied} / {selectedLot.capacity}
+                <div className="bg-white dark:bg-slate-700 p-3 rounded-xl border border-slate-100 dark:border-slate-600 shadow-sm">
+                  <span className="text-xs text-slate-400 dark:text-slate-400 block mb-1">ظرفیت خالی</span>
+                  <span className="font-extrabold text-slate-700 dark:text-slate-200 text-base flex flex-row-reverse justify-end gap-1">
+                    <span>{selectedLot.capacity}</span>
+                    <span>/</span>
+                    <span>{selectedLot.capacity - selectedLot.occupied}</span>
                   </span>
                 </div>
-                <div className="bg-white p-3 rounded-xl border border-slate-100 shadow-sm">
-                  <span className="text-xs text-slate-400 block mb-1">نرخ هر ساعت</span>
-                  <span className="font-extrabold text-emerald-600 text-base">
-                    {selectedLot.pricing.toLocaleString('fa-IR')} <span className="text-xs">تومان</span>
+                <div className="bg-white dark:bg-slate-700 p-3 rounded-xl border border-slate-100 dark:border-slate-600 shadow-sm">
+                  <span className="text-xs text-slate-400 dark:text-slate-400 block mb-1">نرخ هر ساعت</span>
+                  <span className="font-extrabold text-emerald-600 dark:text-emerald-400 text-base">
+                    {selectedLot.pricing.toLocaleString('fa-IR')} <span className="text-xs text-slate-500 dark:text-slate-400">تومان</span>
                   </span>
                 </div>
               </div>
 
               {/* Address details */}
-              <div className="space-y-2 text-sm text-slate-600">
+              <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
                 <div className="flex items-start gap-2 justify-end">
                   <span className="leading-relaxed">{selectedLot.address}</span>
-                  <MapPin className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
+                  <MapPin className="h-5 w-5 text-slate-400 dark:text-slate-500 shrink-0 mt-0.5" />
                 </div>
                 <div className="flex items-center gap-2 justify-end">
-                  <span>تلفن تماس: {selectedLot.phone}</span>
-                  <Info className="h-5 w-5 text-slate-400 shrink-0" />
+                  <span>تلفن تماس: <span className="dir-ltr inline-block">{selectedLot.phone}</span></span>
+                  <Info className="h-5 w-5 text-slate-400 dark:text-slate-500 shrink-0" />
                 </div>
               </div>
 
@@ -272,16 +407,16 @@ export const ParkingReservation: React.FC = () => {
             </div>
           )}
 
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/60 mb-2">
-            <h4 className="font-extrabold text-sm text-slate-800 mb-1">{selectedLot?.name}</h4>
-            <p className="text-xs text-slate-500">{selectedLot?.address}</p>
+          <div className="bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-200/60 dark:border-slate-700/60 mb-2">
+            <h4 className="font-extrabold text-sm text-slate-800 dark:text-slate-100 mb-1">{selectedLot?.name}</h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{selectedLot?.address}</p>
           </div>
 
           <SelectField
             label="انتخاب خودرو"
             value={selectedVehicleId}
             onChange={(e) => setSelectedVehicleId(e.target.value)}
-            options={vehicles.map(v => ({ value: v.id, label: `${v.name} - ${v.plate}` }))}
+            options={vehicles.map(v => ({ value: v.vehicle_id, label: `${v.brand} (پلاک: ${v.plate_number})` }))}
             required
           />
 
@@ -292,8 +427,8 @@ export const ParkingReservation: React.FC = () => {
                 calendar={persian}
                 locale={persian_fa}
                 value={bookingDate}
-                onChange={(date) => setBookingDate(date?.format?.("YYYY/MM/DD") || '')}
-                inputClass="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm text-center bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-parkyar-accent transition-colors"
+                onChange={(date) => setBookingDate(date as DateObject)}
+                inputClass="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm text-center bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-parkyar-accent transition-colors"
                 containerStyle={{ width: '100%' }}
                 format="YYYY/MM/DD"
                 placeholder="انتخاب تاریخ"
@@ -326,32 +461,32 @@ export const ParkingReservation: React.FC = () => {
           />
 
           {/* Pricing Calc Summary */}
-          <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 flex items-center justify-between text-emerald-800 font-bold mt-6">
+          <div className="bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800 rounded-xl p-4 flex items-center justify-between text-emerald-800 dark:text-emerald-300 font-bold mt-6">
+            <span className="text-sm">کل هزینه برآورد شده:</span>
             <div className="flex items-center gap-1">
               <span className="text-lg">{totalCost.toLocaleString('fa-IR')}</span>
               <span className="text-xs">تومان</span>
             </div>
-            <span className="text-sm">کل هزینه برآورد شده:</span>
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+          <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700">
             <Button variant="outline" type="button" onClick={() => setShowBookingModal(false)}>
               انصراف
             </Button>
             <Button type="submit" isLoading={isSubmitting}>
-              پرداخت آنلاین و ثبت نهایی
+              ثبت رزرو جای پارک
             </Button>
           </div>
         </form>
       </Modal>
 
       {/* Success Modal */}
-      <Modal isOpen={showSuccessModal} onClose={() => setShowSuccessModal(false)} title="رزرو با موفقیت انجام شد">
+      <Modal isOpen={showSuccessModal} onClose={() => setShowSuccessModal(false)} title="رزرو با موفقیت ثبت شد">
         <div className="flex flex-col items-center gap-4 text-center py-6 dir-rtl">
           <CheckCircle2 className="h-16 w-16 text-emerald-500 animate-bounce" />
-          <h4 className="font-extrabold text-lg text-slate-800">پرداخت و ثبت رزرو موفق</h4>
-          <p className="text-sm text-slate-500 leading-relaxed max-w-sm">
-            جای پارک شما در <strong>{selectedLot?.name}</strong> با موفقیت رزرو گردید. می‌توانید جزئیات آن را در صفحه اصلی پنل کاربری مشاهده نمایید.
+          <h4 className="font-extrabold text-lg text-slate-800 dark:text-slate-100">رزرو با موفقیت ایجاد شد</h4>
+          <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-sm">
+            جای پارک شما در <strong>{selectedLot?.name}</strong> برای زمان انتخاب شده با موفقیت رزرو گردید. شما می‌توانید در زمان مقرر مراجعه کرده و هزینه را پرداخت نمایید.
           </p>
           <div className="flex gap-4 mt-6">
             <Button variant="outline" onClick={() => setShowSuccessModal(false)}>

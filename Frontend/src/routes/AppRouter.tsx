@@ -20,6 +20,7 @@ import ParkingReservation from '../pages/user/ParkingReservation';
 import ReservationHistory from '../pages/user/ReservationHistory';
 import UserProfile from '../pages/user/UserProfile';
 import Support from '../pages/user/Support';
+import PaymentScreen from '../pages/user/PaymentScreen';
 
 // Admin Pages
 import AdminDashboard from '../pages/admin/AdminDashboard';
@@ -56,6 +57,7 @@ export const AppRouter: React.FC = () => {
             <Route path="/user/history" element={<ReservationHistory />} />
             <Route path="/user/profile" element={<UserProfile />} />
             <Route path="/user/support" element={<Support />} />
+            <Route path="/user/payment/:id" element={<PaymentScreen />} />
           </Route>
         </Route>
 

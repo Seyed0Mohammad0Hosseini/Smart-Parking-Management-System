@@ -457,14 +457,24 @@ class UserReservationHistorySerializer(serializers.ModelSerializer):
 # ======================================================
 class NearbyParkingSerializer(serializers.ModelSerializer):
     distance_km = serializers.FloatField(read_only=True)
+    pricing = serializers.SerializerMethodField()
+    occupied_capacity = serializers.SerializerMethodField()
 
     class Meta:
         model = Parking
         fields = [
             'parking_id', 'parking_name', 'address',
             'latitude', 'longitude', 'total_capacity',
-            'is_open', 'distance_km',
+            'is_open', 'distance_km', 'pricing', 'occupied_capacity',
+            'phone_number', 'image'
         ]
+
+    def get_pricing(self, obj):
+        rule = obj.pricing_rules.filter(is_active=True).first()
+        return float(rule.price_per_hour) if rule else 5000
+
+    def get_occupied_capacity(self, obj):
+        return obj.traffic_records.filter(status='INSIDE').count()
 
 
 # ======================================================

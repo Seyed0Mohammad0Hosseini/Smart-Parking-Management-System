@@ -12,6 +12,7 @@ from .views import (
     UserReservationDeleteView,
     SlotPartialUpdateView,
     UserReservationUpdateView,
+    UserReservationPayView,
     AdminDashboardStatsView,
 )
 
@@ -33,6 +34,7 @@ urlpatterns = [
     path('reservations/', UserCreateReservationView.as_view(), name='user_create_reservation'),
     path('reservations/<int:reservation_id>/', UserReservationUpdateView.as_view(), name='user_update_reservation'),
     path('reservations/<int:reservation_id>/delete/', UserReservationDeleteView.as_view(), name='user_delete_reservation'),
+    path('reservations/<int:reservation_id>/pay/', UserReservationPayView.as_view(), name='user_pay_reservation'),
 
 
 ]

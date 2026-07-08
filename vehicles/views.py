@@ -38,7 +38,7 @@ class MyVehiclesListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsCustomerUser]
 
     def get_queryset(self):
-        return Vehicle.objects.filter(customer=self.request.user).order_by(
+        return Vehicle.objects.filter(customer=self.request.user, is_active=True).order_by(
             '-is_default', 'created_at'
         )
 
@@ -68,7 +68,7 @@ class MyVehicleDetailView(generics.RetrieveUpdateDestroyAPIView):
         Update a vehicle (plate number, type, color, brand, is_default).
 
     DELETE /api/vehicles/<vehicle_id>/
-        Delete a vehicle belonging to the authenticated user.
+        Soft delete a vehicle belonging to the authenticated user.
     """
     serializer_class = VehicleSerializer
     permission_classes = [IsCustomerUser]
@@ -76,4 +76,8 @@ class MyVehicleDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def get_queryset(self):
         # Restrict access to vehicles owned by the current user only
-        return Vehicle.objects.filter(customer=self.request.user)
+        return Vehicle.objects.filter(customer=self.request.user, is_active=True)
+
+    def perform_destroy(self, instance):
+        instance.is_active = False
+        instance.save()

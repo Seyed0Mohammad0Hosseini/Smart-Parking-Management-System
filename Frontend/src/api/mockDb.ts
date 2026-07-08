@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { User, Vehicle, ParkingLot, Reservation, Operator, LogRecord, SupportTicket, DashboardStats } from '../types';
 
 // Helper to load/save JSON from localStorage

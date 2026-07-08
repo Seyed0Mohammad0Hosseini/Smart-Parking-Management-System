@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { reservationsApi } from '../../api/reservations';
 import { Reservation } from '../../types';
+import { useNavigate } from 'react-router-dom';
 import PageHeader from '../../components/PageHeader';
 import EmptyState from '../../components/EmptyState';
-import { Calendar, Clock, Car, Search } from 'lucide-react';
+import { Calendar, Clock, Car, Search, CreditCard } from 'lucide-react';
 
 export const ReservationHistory: React.FC = () => {
+  const navigate = useNavigate();
   const [history, setHistory] = useState<Reservation[]>([]);
   const [filteredHistory, setFilteredHistory] = useState<Reservation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -13,8 +15,9 @@ export const ReservationHistory: React.FC = () => {
 
   useEffect(() => {
     reservationsApi.getHistory().then((data) => {
-      setHistory(data);
-      setFilteredHistory(data);
+      const sortedData = data.sort((a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime());
+      setHistory(sortedData);
+      setFilteredHistory(sortedData);
       setIsLoading(false);
     }).catch(console.error);
   }, []);
@@ -22,21 +25,31 @@ export const ReservationHistory: React.FC = () => {
   useEffect(() => {
     if (statusFilter === 'all') {
       setFilteredHistory(history);
-    } else {
-      setFilteredHistory(history.filter(item => item.status === statusFilter));
+    } else if (statusFilter === 'active') {
+      setFilteredHistory(history.filter(item => ['PENDING', 'CONFIRMED', 'ACTIVE'].includes(item.status)));
+    } else if (statusFilter === 'completed') {
+      setFilteredHistory(history.filter(item => item.status === 'COMPLETED'));
+    } else if (statusFilter === 'cancelled') {
+      setFilteredHistory(history.filter(item => ['CANCELLED', 'EXPIRED'].includes(item.status)));
     }
   }, [statusFilter, history]);
 
   const getStatusBadge = (status: Reservation['status']) => {
-    const styles = {
-      active: 'bg-blue-100 text-blue-700',
-      completed: 'bg-emerald-100 text-emerald-700',
-      cancelled: 'bg-red-100 text-red-700'
+    const styles: Record<string, string> = {
+      PENDING: 'bg-amber-100 text-amber-700',
+      CONFIRMED: 'bg-blue-100 text-blue-700',
+      ACTIVE: 'bg-emerald-100 text-emerald-700',
+      COMPLETED: 'bg-slate-100 text-slate-700',
+      CANCELLED: 'bg-red-100 text-red-700',
+      EXPIRED: 'bg-orange-100 text-orange-700'
     };
-    const labels = {
-      active: 'فعال',
-      completed: 'موفق (خاتمه یافته)',
-      cancelled: 'لغو شده'
+    const labels: Record<string, string> = {
+      PENDING: 'در انتظار پرداخت',
+      CONFIRMED: 'پرداخت شده',
+      ACTIVE: 'در حال استفاده',
+      COMPLETED: 'خاتمه یافته',
+      CANCELLED: 'لغو شده',
+      EXPIRED: 'منقضی شده'
     };
     return (
       <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${styles[status]}`}>
@@ -92,9 +105,15 @@ export const ReservationHistory: React.FC = () => {
         />
       ) : (
         <div className="space-y-4 max-w-4xl w-full mx-auto animate-in fade-in duration-300">
-          {filteredHistory.map((item) => (
+          {filteredHistory.map((item) => {
+            const startDate = new Date(item.start_time);
+            const endDate = new Date(item.end_time);
+            const dateStr = startDate.toLocaleDateString('fa-IR');
+            const timeRange = `${startDate.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })} تا ${endDate.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })}`;
+            
+            return (
             <div
-              key={item.id}
+              key={item.reservation_id}
               className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 flex flex-col md:flex-row items-center justify-between gap-4 text-right dir-rtl hover:shadow-md transition-shadow"
             >
               {/* Left/Main Details */}
@@ -104,36 +123,46 @@ export const ReservationHistory: React.FC = () => {
                 </div>
                 
                 <div className="space-y-1.5 text-center md:text-right">
-                  <h4 className="font-extrabold text-base text-slate-800 dark:text-slate-100">{item.parkingLotName}</h4>
+                  <h4 className="font-extrabold text-base text-slate-800 dark:text-slate-100">{item.parking_name}</h4>
                   
                   <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-4 gap-y-1 text-xs text-slate-500 font-medium">
                     <span className="flex items-center gap-1">
                       <Calendar className="h-3.5 w-3.5" />
-                      {item.date}
+                      {dateStr}
                     </span>
                     <span className="flex items-center gap-1">
                       <Clock className="h-3.5 w-3.5" />
-                      {item.timeRange}
+                      {timeRange}
                     </span>
                     <span className="flex items-center gap-1">
                       <Car className="h-3.5 w-3.5" />
-                      {item.vehiclePlate}
+                      <span className="dir-ltr inline-block">{item.vehicle_plate}</span>
                     </span>
                   </div>
                 </div>
               </div>
 
               {/* Status and Pricing */}
-              <div className="flex items-center justify-between md:justify-end gap-6 w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-700/50">
+              <div className="flex items-center justify-between md:justify-end gap-4 w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0 border-slate-100 dark:border-slate-700/50">
+                {item.status === 'PENDING' && (
+                  <button
+                    onClick={() => navigate(`/user/payment/${item.reservation_id}`, { state: { reservation: item } })}
+                    className="flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors bg-emerald-50 dark:bg-emerald-900/30 px-3 py-1.5 rounded-lg border border-emerald-100 dark:border-emerald-800"
+                  >
+                    <CreditCard className="h-4 w-4" />
+                    پرداخت صورتحساب
+                  </button>
+                )}
                 {getStatusBadge(item.status)}
                 
                 <div className="flex items-center gap-1 font-black text-slate-800 dark:text-slate-200 text-base">
-                  <span>{item.cost.toLocaleString('fa-IR')}</span>
+                  <span>{Number(item.final_price || 0).toLocaleString('fa-IR')}</span>
                   <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500">تومان</span>
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
