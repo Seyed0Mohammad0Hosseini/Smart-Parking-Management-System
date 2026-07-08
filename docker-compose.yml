@@ -1,6 +1,19 @@
 version: '3.8'
 
 services:
+
+  db:
+    image: mysql:8.0
+    container_name: smart_parking_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: smart_parking
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "8001:8001"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
   web:
     build: .
     container_name: smart_parking_web
@@ -12,6 +25,14 @@ services:
       - "8000:8000"
     environment:
       - DEBUG=True
+      - DB_ENGINE=django.db.backends.mysql
+      - DB_NAME=smart_parking
+      - DB_USER=root
+      - DB_PASSWORD=root
+      - DB_HOST=db
+      - DB_PORT=3306
+    depends_on:
+      - db
 
   frontend:
     build: ./Frontend
@@ -26,3 +47,6 @@ services:
       - CHOKIDAR_USEPOLLING=true 
     depends_on:
       - web
+
+volumes:
+  mysql_data:
