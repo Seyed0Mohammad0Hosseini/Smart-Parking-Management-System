@@ -13,7 +13,7 @@ class ReservationLifecycleAPITests(APIUnitTestBase):
         customer = self.make_user("CUSTOMER", suffix="reservation_customer")
         vehicle = self.make_vehicle(customer, plate_number="RES-001")
         parking = self.make_parking(name="Reservation Lot")
-        slot = self.make_slot(parking, slot_number=3)
+        slot = parking.slots.get(slot_number=1)
         start_time = timezone.now() + timedelta(hours=2)
         end_time = start_time + timedelta(hours=2)
         self.authenticate(customer)

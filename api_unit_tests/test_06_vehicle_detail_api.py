@@ -35,4 +35,12 @@ class VehicleDetailAPITests(APIUnitTestBase):
 
         delete_response = self.client.delete(detail_url)
         self.assertEqual(delete_response.status_code, 204)
-        self.assertFalse(Vehicle.objects.filter(pk=own_vehicle.pk).exists())
+        own_vehicle.refresh_from_db()
+        self.assertFalse(own_vehicle.is_active)
+        self.assertFalse(
+            Vehicle.objects.filter(
+                customer=customer,
+                plate_number="OWN-001",
+                is_active=True,
+            ).exists()
+        )

@@ -86,14 +86,18 @@ class APIUnitTestBase(APITestCase):
         )[0]
 
     def make_slot(self, parking, slot_number=1, status="AVAILABLE", **fields):
-        return Slot.objects.create(
+        defaults = {
+            "status": status,
+            "slot_type": fields.pop("slot_type", "STANDARD"),
+            "width": fields.pop("width", Decimal("2.50")),
+            **fields,
+        }
+        slot, _ = Slot.objects.update_or_create(
             parking=parking,
             slot_number=slot_number,
-            status=status,
-            slot_type=fields.pop("slot_type", "STANDARD"),
-            width=fields.pop("width", Decimal("2.50")),
-            **fields,
+            defaults=defaults,
         )
+        return slot
 
     def make_vehicle(self, customer, plate_number=None, **fields):
         self._vehicle_sequence += 1
