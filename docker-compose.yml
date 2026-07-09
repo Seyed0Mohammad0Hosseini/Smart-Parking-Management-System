@@ -10,7 +10,7 @@ services:
       MYSQL_DATABASE: smart_parking
       MYSQL_ROOT_PASSWORD: root
     ports:
-      - "8001:8001"
+      - "10300:10300"
     volumes:
       - mysql_data:/var/lib/mysql
 
@@ -18,11 +18,11 @@ services:
     build: .
     container_name: smart_parking_web
     restart: unless-stopped
-    command: python manage.py runserver 0.0.0.0:8000
+    command: python manage.py runserver 0.0.0.0:10450
     volumes:
       - .:/app
     ports:
-      - "8000:8000"
+      - "10450:10450"
     environment:
       - DEBUG=True
       - DB_ENGINE=django.db.backends.mysql

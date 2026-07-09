@@ -19,6 +19,8 @@ RUN rm -f /etc/apt/sources.list.d/debian.sources
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
+    pkg-config \
+    default-libmysqlclient-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Configure pip to use internal PyPI mirror
@@ -38,4 +40,4 @@ COPY . .
 EXPOSE 8000
 
 # Run migrations and start development server
-CMD ["sh", "-c", "python manage.py runserver 0.0.0.0:8000"]
+CMD ["sh", "-c", "python manage.py runserver 0.0.0.0:10450"]
