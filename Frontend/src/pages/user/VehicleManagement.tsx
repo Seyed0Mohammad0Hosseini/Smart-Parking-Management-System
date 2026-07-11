@@ -6,7 +6,9 @@ import Button from '../../components/Button';
 import InputField from '../../components/InputField';
 import Modal from '../../components/Modal';
 import EmptyState from '../../components/EmptyState';
-import { Plus, Trash2, CheckCircle, Clock, CreditCard, AlertCircle, Car } from 'lucide-react';
+import PlateScanner from '../../components/PlateScanner';
+import { RecognizedPlate } from '../../api/aiServices';
+import { Plus, Trash2, AlertCircle, Car } from 'lucide-react';
 
 // License Plate UI Component for Persian plates
 // Format input: "ایران ۶۸ - ۷۴۵ ب ۱۲"
@@ -113,6 +115,27 @@ export const VehicleManagement: React.FC = () => {
     fetchVehicles();
   }, []);
 
+  const handlePlateDetected = (plate: RecognizedPlate) => {
+    if (!plate.is_valid || !plate.parts) {
+      setFormError('متن پلاک خوانده شد، اما ساختار آن نیاز به بررسی دستی دارد.');
+      return;
+    }
+    const toPersian = (value: string) => value.replace(/[0-9]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+    setVehPlateCity(`ایران ${toPersian(plate.parts.city_code)}`);
+    setVehPlateThree(toPersian(plate.parts.three_digit));
+    setVehPlateLetter(plate.parts.letter);
+    setVehPlateTwo(toPersian(plate.parts.two_digit));
+    setFormError(null);
+  };
+
+  const handlePlateScanReset = () => {
+    setVehPlateCity('ایران ۶۸');
+    setVehPlateThree('');
+    setVehPlateLetter('ب');
+    setVehPlateTwo('');
+    setFormError(null);
+  };
+
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -137,14 +160,16 @@ export const VehicleManagement: React.FC = () => {
       await vehiclesApi.add(vehBrand, vehColor, finalPlate, 'CAR', false);
       // Reset form
       setVehBrand('');
+      setVehPlateCity('ایران ۶۸');
       setVehPlateThree('');
+      setVehPlateLetter('ب');
       setVehPlateTwo('');
       setVehColor('');
       setShowAddModal(false);
       // Reload
       await fetchVehicles();
-    } catch (err: any) {
-      setFormError(err.message || 'خطا در افزودن خودرو');
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : 'خطا در افزودن خودرو');
     } finally {
       setIsSubmitting(false);
     }
@@ -158,8 +183,8 @@ export const VehicleManagement: React.FC = () => {
       await vehiclesApi.delete(showDeleteModal.vehicle_id);
       setShowDeleteModal(null);
       await fetchVehicles();
-    } catch (e: any) {
-      setDeleteError(e.message || 'خطای سرور در حذف خودرو. لطفاً دوباره تلاش کنید.');
+    } catch (e: unknown) {
+      setDeleteError(e instanceof Error ? e.message : 'خطای سرور در حذف خودرو. لطفاً دوباره تلاش کنید.');
     } finally {
       setIsSubmitting(false);
     }
@@ -273,6 +298,8 @@ export const VehicleManagement: React.FC = () => {
             </div>
           )}
 
+          <PlateScanner onDetected={handlePlateDetected} onReset={handlePlateScanReset} />
+
           <InputField
             label="برند خودرو"
             placeholder="مثال: پژو ۲۰۶"
@@ -304,6 +331,9 @@ export const VehicleManagement: React.FC = () => {
                   onChange={(e) => setVehPlateCity(e.target.value)}
                   className="w-full text-center rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200 py-1.5 text-sm font-bold"
                 >
+                  {!['ایران ۱۱', 'ایران ۲۲', 'ایران ۳۳', 'ایران ۴۴', 'ایران ۶۸', 'ایران ۷۷', 'ایران ۸۸', 'ایران ۹۹'].includes(vehPlateCity) && (
+                    <option value={vehPlateCity} className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200">{vehPlateCity}</option>
+                  )}
                   <option value="ایران ۱۱" className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200">ایران ۱۱</option>
                   <option value="ایران ۲۲" className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200">ایران ۲۲</option>
                   <option value="ایران ۳۳" className="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200">ایران ۳۳</option>

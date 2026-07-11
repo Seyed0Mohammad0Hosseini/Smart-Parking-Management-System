@@ -11,10 +11,12 @@ import Button from '../../components/Button';
 import InputField from '../../components/InputField';
 import SelectField from '../../components/SelectField';
 import Modal from '../../components/Modal';
+import CongestionCard from '../../components/CongestionCard';
+import { aiServicesApi, CongestionResponse } from '../../api/aiServices';
 import DatePicker, { DateObject } from 'react-multi-date-picker';
 import persian from 'react-date-object/calendars/persian';
 import persian_fa from 'react-date-object/locales/persian_fa';
-import { MapPin, Info, DollarSign, Calendar, Clock, CheckCircle2, Navigation, AlertCircle, Building2 } from 'lucide-react';
+import { MapPin, Info, CheckCircle2, Navigation, AlertCircle, Building2 } from 'lucide-react';
 import { API_BASE_URL } from '../../api/client';
 
 // Fix Leaflet marker icon asset issue in bundler
@@ -63,6 +65,9 @@ export const ParkingReservation: React.FC = () => {
   const [bookingTime, setBookingTime] = useState('12:00');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [congestion, setCongestion] = useState<CongestionResponse | null>(null);
+  const [congestionLoading, setCongestionLoading] = useState(false);
+  const [congestionError, setCongestionError] = useState<string | null>(null);
 
   // Map settings
   const [mapCenter, setMapCenter] = useState<[number, number]>([35.7725, 51.4116]); // Tehran Milad Parking
@@ -71,6 +76,20 @@ export const ParkingReservation: React.FC = () => {
   const [searchTargetLocation, setSearchTargetLocation] = useState<[number, number] | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
+
+  const loadCongestion = async (lot: ParkingLot, when: Date = new Date(), hours: number = 4) => {
+    setCongestionLoading(true);
+    setCongestionError(null);
+    try {
+      const result = await aiServicesApi.getCongestion(lot.id, when.toISOString(), hours);
+      setCongestion(result);
+    } catch (err: unknown) {
+      setCongestion(null);
+      setCongestionError(err instanceof Error ? err.message : 'دریافت تخمین شلوغی ممکن نشد.');
+    } finally {
+      setCongestionLoading(false);
+    }
+  };
 
   const handleMapClick = async (lat: number, lng: number) => {
     const newLoc: [number, number] = [lat, lng];
@@ -140,8 +159,7 @@ export const ParkingReservation: React.FC = () => {
       // 1. Try to find local match first
       const match = parkingLots.find(p => p.name.includes(searchQuery) || p.address.includes(searchQuery));
       if (match) {
-        setMapCenter(match.coords);
-        setSelectedLot(match);
+        handleLotSelect(match);
         setIsSearching(false);
         return;
       }
@@ -166,6 +184,7 @@ export const ParkingReservation: React.FC = () => {
   const handleLotSelect = (lot: ParkingLot) => {
     setSelectedLot(lot);
     setMapCenter(lot.coords);
+    loadCongestion(lot);
   };
 
   const handleBookClick = () => {
@@ -176,6 +195,17 @@ export const ParkingReservation: React.FC = () => {
     setErrorMsg(null);
     setShowBookingModal(true);
   };
+
+  useEffect(() => {
+    if (!showBookingModal || !selectedLot || !bookingDate) return;
+    const start = bookingDate.toDate();
+    const [hour, minute] = bookingTime.split(':').map(Number);
+    start.setHours(hour, minute, 0, 0);
+    const timer = window.setTimeout(() => {
+      loadCongestion(selectedLot, start, Math.min(parseInt(bookingDuration, 10) || 4, 24));
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [showBookingModal, selectedLot, bookingDate, bookingTime, bookingDuration]);
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,8 +218,6 @@ export const ParkingReservation: React.FC = () => {
     if (!vehicle) return;
 
     const hours = parseInt(bookingDuration, 10);
-    const totalCost = selectedLot.pricing * hours;
-
     if (!bookingDate) {
       setErrorMsg('لطفا تاریخ رزرو را مشخص کنید.');
       setIsSubmitting(false);
@@ -216,8 +244,8 @@ export const ParkingReservation: React.FC = () => {
 
       setShowBookingModal(false);
       setShowSuccessModal(true);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'خطا در ثبت رزرو');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'خطا در ثبت رزرو');
     } finally {
       setIsSubmitting(false);
     }
@@ -359,6 +387,12 @@ export const ParkingReservation: React.FC = () => {
                 </div>
               </div>
 
+              <CongestionCard
+                data={congestion}
+                loading={congestionLoading}
+                error={congestionError}
+              />
+
               {/* Address details */}
               <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
                 <div className="flex items-start gap-2 justify-end">
@@ -411,6 +445,13 @@ export const ParkingReservation: React.FC = () => {
             <h4 className="font-extrabold text-sm text-slate-800 dark:text-slate-100 mb-1">{selectedLot?.name}</h4>
             <p className="text-xs text-slate-500 dark:text-slate-400">{selectedLot?.address}</p>
           </div>
+
+          <CongestionCard
+            data={congestion}
+            loading={congestionLoading}
+            error={congestionError}
+            title="پیش‌بینی شلوغی در زمان رزرو"
+          />
 
           <SelectField
             label="انتخاب خودرو"

@@ -30,29 +30,43 @@ const stripNonDigits = (str: string): string => {
   return str.replace(/[^0-9۰-۹]/g, '');
 };
 
+const parseInitialPlate = (initialPlate?: string) => {
+  const defaults = {
+    cityCode: cityCodes[4],
+    twoDigit: '',
+    letter: letters[1],
+    threeDigit: '',
+  };
+  if (!initialPlate) return defaults;
+
+  const parts = initialPlate.split(' - ');
+  if (parts.length !== 2) return defaults;
+  const cityCode = parts[0].trim();
+  const rest = parts[1].trim().split(/\s+/);
+  if (rest.length < 3) return defaults;
+  return {
+    cityCode,
+    threeDigit: rest[0],
+    letter: rest[1],
+    twoDigit: rest[2],
+  };
+};
+
 const LicensePlateInput: React.FC<LicensePlateInputProps> = ({ onChange, initialPlate }) => {
-  const [cityCode, setCityCode] = useState(cityCodes[4]); // Default ایران ۶۸
-  const [twoDigit, setTwoDigit] = useState('');
-  const [letter, setLetter] = useState(letters[1]); // Default ب
-  const [threeDigit, setThreeDigit] = useState('');
+  const initial = parseInitialPlate(initialPlate);
+  const [cityCode, setCityCode] = useState(initial.cityCode);
+  const [twoDigit, setTwoDigit] = useState(initial.twoDigit);
+  const [letter, setLetter] = useState(initial.letter);
+  const [threeDigit, setThreeDigit] = useState(initial.threeDigit);
 
   // Parse initial plate if provided
   useEffect(() => {
     if (initialPlate) {
-      // Try to parse a plate string like "ایران ۶۸ - ۷۴۵ ب ۱۲"
-      const parts = initialPlate.split(' - ');
-      if (parts.length === 2) {
-        const city = parts[0].trim();
-        if (cityCodes.includes(city)) {
-          setCityCode(city);
-        }
-        const rest = parts[1].trim().split(' ');
-        if (rest.length >= 3) {
-          setThreeDigit(rest[0]);
-          setLetter(rest[1]);
-          setTwoDigit(rest[2]);
-        }
-      }
+      const parsed = parseInitialPlate(initialPlate);
+      setCityCode(parsed.cityCode);
+      setThreeDigit(parsed.threeDigit);
+      setLetter(parsed.letter);
+      setTwoDigit(parsed.twoDigit);
     }
   }, [initialPlate]);
 
@@ -101,6 +115,9 @@ const LicensePlateInput: React.FC<LicensePlateInputProps> = ({ onChange, initial
           onChange={(e) => setCityCode(e.target.value)}
           className={`${selectClass} w-28`}
         >
+          {!cityCodes.includes(cityCode) && (
+            <option value={cityCode}>{cityCode}</option>
+          )}
           {cityCodes.map((code) => (
             <option key={code} value={code}>
               {code}

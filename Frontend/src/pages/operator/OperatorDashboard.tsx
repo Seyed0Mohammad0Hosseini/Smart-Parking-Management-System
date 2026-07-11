@@ -7,6 +7,9 @@ import Button from '../../components/Button';
 import Modal from '../../components/Modal';
 import LicensePlateInput from '../../components/LicensePlateInput';
 import EmptyState from '../../components/EmptyState';
+import PlateScanner from '../../components/PlateScanner';
+import CongestionCard from '../../components/CongestionCard';
+import { aiServicesApi, CongestionResponse, RecognizedPlate } from '../../api/aiServices';
 import { LicensePlate } from '../user/VehicleManagement';
 import { useNotification } from '../../context/NotificationContext';
 import { LogIn, LogOut, Car, Clock, AlertCircle, Ticket } from 'lucide-react';
@@ -20,14 +23,21 @@ export const OperatorDashboard: React.FC = () => {
   // Entry modal
   const [showEntryModal, setShowEntryModal] = useState(false);
   const [entryPlate, setEntryPlate] = useState('');
+  const [entryPlateSeed, setEntryPlateSeed] = useState('');
+  const [entryPlateRevision, setEntryPlateRevision] = useState(0);
   const [entrySubmitting, setEntrySubmitting] = useState(false);
 
   // Exit modal
   const [showExitModal, setShowExitModal] = useState(false);
   const [exitPlate, setExitPlate] = useState('');
+  const [exitPlateSeed, setExitPlateSeed] = useState('');
+  const [exitPlateRevision, setExitPlateRevision] = useState(0);
   const [exitSubmitting, setExitSubmitting] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
+  const [congestion, setCongestion] = useState<CongestionResponse | null>(null);
+  const [congestionLoading, setCongestionLoading] = useState(true);
+  const [congestionError, setCongestionError] = useState<string | null>(null);
 
   const fetchLogs = async () => {
     setIsLoading(true);
@@ -38,7 +48,62 @@ export const OperatorDashboard: React.FC = () => {
     finally { setIsLoading(false); }
   };
 
-  useEffect(() => { fetchLogs(); }, []);
+  const fetchCongestion = async () => {
+    setCongestionLoading(true);
+    setCongestionError(null);
+    try {
+      setCongestion(await aiServicesApi.getCongestion(undefined, new Date().toISOString(), 4));
+    } catch (err: unknown) {
+      setCongestionError(err instanceof Error ? err.message : 'دریافت تخمین شلوغی ممکن نشد.');
+    } finally {
+      setCongestionLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLogs();
+    fetchCongestion();
+  }, []);
+
+  const recognizedText = (plate: RecognizedPlate) => (
+    plate.is_valid ? plate.parts?.formatted_text || plate.formatted_text || '' : ''
+  );
+
+  const handleEntryPlateDetected = (plate: RecognizedPlate) => {
+    const value = recognizedText(plate);
+    if (!value) {
+      setError('پلاک تشخیص داده شد، اما ساختار آن نیاز به بررسی دستی دارد.');
+      return;
+    }
+    setEntryPlate(value);
+    setEntryPlateSeed(value);
+    setError(null);
+  };
+
+  const handleExitPlateDetected = (plate: RecognizedPlate) => {
+    const value = recognizedText(plate);
+    if (!value) {
+      setError('پلاک تشخیص داده شد، اما ساختار آن نیاز به بررسی دستی دارد.');
+      return;
+    }
+    setExitPlate(value);
+    setExitPlateSeed(value);
+    setError(null);
+  };
+
+  const resetEntryPlateScan = () => {
+    setEntryPlate('');
+    setEntryPlateSeed('');
+    setEntryPlateRevision((revision) => revision + 1);
+    setError(null);
+  };
+
+  const resetExitPlateScan = () => {
+    setExitPlate('');
+    setExitPlateSeed('');
+    setExitPlateRevision((revision) => revision + 1);
+    setError(null);
+  };
 
   const handleEntry = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,9 +113,10 @@ export const OperatorDashboard: React.FC = () => {
       await vehicleRegistryApi.registerEntry(entryPlate, user?.name || 'اپراتور');
       showNotification('ورود خودرو با موفقیت ثبت شد', 'success');
       setEntryPlate('');
+      setEntryPlateSeed('');
       await fetchLogs();
       setShowEntryModal(false);
-    } catch (err: any) { setError(err.message || 'خطا'); }
+    } catch (err: unknown) { setError(err instanceof Error ? err.message : 'خطا'); }
     finally { setEntrySubmitting(false); }
   };
 
@@ -62,15 +128,25 @@ export const OperatorDashboard: React.FC = () => {
       await vehicleRegistryApi.registerExit(exitPlate, user?.name || 'اپراتور');
       showNotification('خروج خودرو با موفقیت ثبت شد', 'success');
       setExitPlate('');
+      setExitPlateSeed('');
       await fetchLogs();
       setShowExitModal(false);
-    } catch (err: any) { setError(err.message || 'خطا'); }
+    } catch (err: unknown) { setError(err instanceof Error ? err.message : 'خطا'); }
     finally { setExitSubmitting(false); }
   };
 
   return (
     <div className="flex-1 flex flex-col">
       <PageHeader title="پنل اپراتور - ثبت ورود و خروج خودرو" />
+
+      <div className="mb-6">
+        <CongestionCard
+          data={congestion}
+          loading={congestionLoading}
+          error={congestionError}
+          title="وضعیت هوشمند شلوغی پارکینگ محل خدمت"
+        />
+      </div>
 
       {/* Action buttons */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8 dir-rtl">
@@ -145,7 +221,8 @@ export const OperatorDashboard: React.FC = () => {
         <form onSubmit={handleEntry} className="space-y-4">
           {error && <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 text-red-700 dark:text-red-300 px-4 py-2.5 rounded-lg flex items-center gap-2 text-sm"><AlertCircle className="h-5 w-5 shrink-0" /><span>{error}</span></div>}
           
-          <LicensePlateInput onChange={(plate) => setEntryPlate(plate)} />
+          <PlateScanner onDetected={handleEntryPlateDetected} onReset={resetEntryPlateScan} title="خواندن پلاک ورودی از دوربین یا تصویر" />
+          <LicensePlateInput key={`entry-${entryPlateRevision}-${entryPlateSeed || 'manual'}`} initialPlate={entryPlateSeed || undefined} onChange={(plate) => setEntryPlate(plate)} />
           {entryPlate && <div className="flex justify-center mt-3"><LicensePlate plate={entryPlate} /></div>}
           
           <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700">
@@ -160,7 +237,8 @@ export const OperatorDashboard: React.FC = () => {
         <form onSubmit={handleExit} className="space-y-4">
           {error && <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 text-red-700 dark:text-red-300 px-4 py-2.5 rounded-lg flex items-center gap-2 text-sm"><AlertCircle className="h-5 w-5 shrink-0" /><span>{error}</span></div>}
           
-          <LicensePlateInput onChange={(plate) => setExitPlate(plate)} />
+          <PlateScanner onDetected={handleExitPlateDetected} onReset={resetExitPlateScan} title="خواندن پلاک خروجی از دوربین یا تصویر" />
+          <LicensePlateInput key={`exit-${exitPlateRevision}-${exitPlateSeed || 'manual'}`} initialPlate={exitPlateSeed || undefined} onChange={(plate) => setExitPlate(plate)} />
           {exitPlate && <div className="flex justify-center mt-3"><LicensePlate plate={exitPlate} /></div>}
 
           <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700">
