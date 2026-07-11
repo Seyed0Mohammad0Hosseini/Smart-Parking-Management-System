@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "vehicles",
     "notifications",
     "payments",
+    "ai_services",
 ]
 
 MIDDLEWARE = [
@@ -189,3 +190,13 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
+
+# Internal inference services. Browser clients always use the authenticated
+# Django endpoints under /api/ai/; these addresses are only used server-side.
+PLATE_RECOGNITION_SERVICE_URL = os.getenv(
+    "PLATE_RECOGNITION_SERVICE_URL", "http://plate-recognition:8001"
+)
+CONGESTION_SERVICE_URL = os.getenv(
+    "CONGESTION_SERVICE_URL", "http://parking-congestion:8002"
+)
+AI_SERVICE_TIMEOUT = float(os.getenv("AI_SERVICE_TIMEOUT", "120"))

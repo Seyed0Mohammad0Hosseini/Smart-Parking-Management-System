@@ -41,6 +41,7 @@ urlpatterns = [
     ),
     path("api/parking/", include("parking.urls")),
     path("api/vehicles/", include("vehicles.urls")),
+    path("api/ai/", include("ai_services.urls")),
 ]
 
 if settings.DEBUG:
