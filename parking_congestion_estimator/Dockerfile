@@ -13,4 +13,6 @@ COPY models/.gitkeep ./models/.gitkeep
 RUN pip install --upgrade pip \
     && pip install .
 
-CMD ["python", "-m", "parking_congestion", "--help"]
+EXPOSE 8002
+
+CMD ["uvicorn", "parking_congestion.api:app", "--host", "0.0.0.0", "--port", "8002"]
