@@ -190,14 +190,24 @@ class NearbyParkingView(APIView):
 )
 class ParkingListCreateView(ListCreateAPIView):
     serializer_class = ParkingSerializer
-    permission_classes = [IsAuthenticated, IsAdminOrManager]
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsAdminOrManager()]
+        return [IsAuthenticated()]
 
     def get_queryset(self):
         user = self.request.user
-        if user.role.role_name == "ADMIN":
-            return Parking.objects.all()
-        elif user.role.role_name == "MANAGER":
-            return Parking.objects.filter(managers__manager__user=user)
+        role_name = getattr(user.role, "role_name", None)
+        if role_name == "ADMIN":
+            return Parking.objects.all().order_by("parking_id")
+        if role_name == "MANAGER":
+            return Parking.objects.filter(managers__manager__user=user).order_by("parking_id")
+        if role_name == "CUSTOMER":
+            return Parking.objects.filter(is_open=True).order_by("parking_id")
+        if role_name == "OPERATOR":
+            return Parking.objects.filter(operators__user=user).order_by("parking_id")
         return Parking.objects.none()
 
     @transaction.atomic
