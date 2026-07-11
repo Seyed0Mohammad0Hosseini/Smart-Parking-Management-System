@@ -7,6 +7,7 @@ __pycache__
 
 dataset
 runs
+models/*
 input
 output
 *.cache
@@ -14,5 +15,6 @@ output
 *.pt
 *.pth
 *.onnx
+!models/plate_model.pt
 .env
 .env.*

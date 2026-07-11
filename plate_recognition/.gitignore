@@ -27,6 +27,7 @@ output/
 *.pt
 *.pth
 *.onnx
+!models/plate_model.pt
 
 # Local secrets
 .env

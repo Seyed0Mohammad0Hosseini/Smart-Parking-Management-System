@@ -1,11 +1,11 @@
 # Model weights
 
-Put trained YOLO weights here when running locally or through Docker.
-
-Expected default path:
+The project includes its trained YOLOv8n plate detector at the default path:
 
 ```text
 models/plate_model.pt
 ```
 
-The actual `.pt` files are intentionally not committed to keep the repository lightweight and to avoid mixing generated training artifacts with source code.
+The detector was trained from the [Iranian License Plates v4 dataset](https://universe.roboflow.com/ml-datasets/iranian-license-plates/dataset/4)
+published through Roboflow under CC BY 4.0. Its reported metrics measure plate
+localization only; EasyOCR is responsible for reading the plate characters.

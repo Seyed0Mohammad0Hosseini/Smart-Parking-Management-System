@@ -19,4 +19,6 @@ COPY . .
 
 RUN mkdir -p dataset runs models input output
 
-CMD ["python", "detect.py", "--help"]
+EXPOSE 8001
+
+CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8001"]
