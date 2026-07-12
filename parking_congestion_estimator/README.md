@@ -91,6 +91,17 @@ Or with Compose:
 docker compose run --rm parking-congestion python -m parking_congestion train --download
 ```
 
+## HTTP API
+
+The main application starts the estimator as an internal HTTP service:
+
+```text
+POST /predict
+GET  /health
+```
+
+On first startup, the service downloads the UCI dataset and trains the model in the background when `models/parking_congestion.joblib` does not exist. The model directory is mounted as a persistent volume, so later restarts reuse the trained model. Set `CONGESTION_AUTO_TRAIN=false` to disable this behavior.
+
 ## Git Hygiene
 
 The following local/generated artifacts are not committed:

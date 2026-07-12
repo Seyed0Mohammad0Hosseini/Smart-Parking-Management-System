@@ -140,6 +140,9 @@ The system separates users into four distinct roles, each mapped to a custom Dja
 ├── vehicles/               # Customer vehicle management (CRUD plate numbers, brand, color)
 ├── payments/               # Billing ledger (Invoice generation, wallet top-ups)
 ├── notifications/          # Notification dispatcher (system alerts, invoice receipts)
+├── ai_services/            # Authenticated Django gateway for AI inference services
+├── plate_recognition/      # YOLO/OpenCV + EasyOCR license-plate inference service
+├── parking_congestion_estimator/ # Parking congestion model and inference service
 ├── docs/                   # Contains relational database EER diagrams & SQL generation scripts
 ├── Frontend/               # React client application (Vite + TypeScript)
 │   ├── src/
@@ -153,7 +156,7 @@ The system separates users into four distinct roles, each mapped to a custom Dja
 │   ├── Dockerfile          # Frontend production/development container configuration
 │   └── tailwind.config.js  # Utility CSS styles configurations
 ├── Dockerfile              # Backend web service container configuration
-├── docker-compose.yml      # Service orchestration for database, backend, and frontend
+├── docker-compose.yml      # Database, backend, frontend, and AI service orchestration
 └── requirements.txt        # Backend dependencies
 ```
 
@@ -180,12 +183,20 @@ Docker Compose orchestrates the decoupled microservice containers together under
    ```
 2. Build and spin up the containers:
    ```bash
-   docker-compose up --build
+   docker compose up --build
    ```
 3. Once running, the containers will bind to the following default ports:
    * **React Frontend Dashboard:** [http://localhost:5173](http://localhost:5173)
    * **Django REST API Gateway (Backend):** [http://localhost:10450](http://localhost:10450)
    * **Interactive Swagger UI:** [http://localhost:10450/api/docs/](http://localhost:10450/api/docs/)
+   * **Plate Recognition Service (debug port):** [http://localhost:10501/health](http://localhost:10501/health)
+   * **Congestion Estimator Service (debug port):** [http://localhost:10502/health](http://localhost:10502/health)
+
+#### First AI Startup
+
+* The congestion service automatically downloads the UCI Parking Birmingham dataset and trains `parking_congestion_estimator/models/parking_congestion.joblib` in the background on its first run. Until training finishes, the customer and operator panels clearly show a live occupancy estimate instead.
+* The trained YOLO plate detector is included at `plate_recognition/models/plate_model.pt`. If it is absent, plate recognition remains available through the OpenCV + EasyOCR fallback. EasyOCR may download its language weights on the first scan and stores them under `plate_recognition/models/easyocr`.
+* Authenticated application clients use `/api/ai/plate-recognition/`, `/api/ai/congestion/`, and `/api/ai/status/`; they do not call the model containers directly.
 
 ---
 
