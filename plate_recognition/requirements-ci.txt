@@ -1,6 +1,6 @@
 # Lightweight dependencies used by parsing/unit tests in GitHub Actions.
 # Runtime inference still installs the complete requirements.txt file.
-fastapi>=0.115.0,<1
-numpy>=1.24.0,<3
-opencv-python-headless>=4.9.0,<5
-python-multipart>=0.0.9,<1
+fastapi>=0.139.2,<1
+numpy>=2.5.1,<3
+opencv-python-headless>=5.0.0.93,<6
+python-multipart>=0.0.32,<1
