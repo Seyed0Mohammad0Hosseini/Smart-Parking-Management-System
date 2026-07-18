@@ -6,6 +6,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue.svg?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC.svg?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![Docker](https://img.shields.io/badge/Docker-Supported-blue.svg?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
+[![CI](https://github.com/Seyed0Mohammad0Hosseini/Smart-Parking-Management-System/actions/workflows/ci.yml/badge.svg)](https://github.com/Seyed0Mohammad0Hosseini/Smart-Parking-Management-System/actions/workflows/ci.yml)
 
 ---
 
@@ -262,6 +263,10 @@ To verify backend routing, permissions, logic, and database integrity, run the a
 # Run all backend tests
 python manage.py test
 ```
+
+### Continuous Integration
+
+GitHub Actions runs on every pull request and every push to `main`. The pipeline validates Django against MySQL 8, rejects migration drift, lints and builds the React application, tests both AI services, validates Docker Compose, and builds all four container images. Dependabot checks application, action, and container dependencies weekly.
 
 ### Coverage Report
 To generate a code coverage report for the backend APIs:

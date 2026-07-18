@@ -8,14 +8,6 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-# Use Iranian Debian mirrors (Updated to Trixie to match the base image)
-RUN echo "deb https://debian-main.devneeds.ir trixie main contrib non-free non-free-firmware" > /etc/apt/sources.list && \
-    echo "deb https://debian-security.devneeds.ir trixie-security main contrib non-free non-free-firmware" >> /etc/apt/sources.list && \
-    echo "deb https://debian-main.devneeds.ir trixie-updates main contrib non-free non-free-firmware" >> /etc/apt/sources.list
-
-# Remove default debian.sources (to avoid conflicts with new mirrors)
-RUN rm -f /etc/apt/sources.list.d/debian.sources
-
 # Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
@@ -23,14 +15,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     default-libmysqlclient-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Configure pip to use internal PyPI mirror
-ENV PIP_INDEX_URL=https://pypi.devneeds.ir/simple/
-ENV PIP_TRUSTED_HOST=pypi.devneeds.ir
-
 # Copy Python dependencies definition
 COPY requirements.txt .
 
-# Install Python dependencies from requirements.txt via mirror
+# Install Python dependencies from the public index so local and CI builds
+# have the same portable defaults. A custom PIP_INDEX_URL can still be passed
+# to docker build when a mirror is required.
+ARG PIP_INDEX_URL=https://pypi.org/simple
+ARG PIP_TRUSTED_HOST
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy the rest of the project code

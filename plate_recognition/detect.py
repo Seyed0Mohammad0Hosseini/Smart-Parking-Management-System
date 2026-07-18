@@ -9,7 +9,6 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from ultralytics import YOLO
 
 PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹"
 ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩"
@@ -675,6 +674,10 @@ def read_plate(reader, plate_crop: np.ndarray, try_structured: bool = False) -> 
 def load_models(model_path: str | None = None):
     model = None
     if model_path and Path(model_path).exists():
+        # Keep the heavyweight inference dependency lazy so parsing/unit tests
+        # can run without downloading PyTorch and the full YOLO toolchain.
+        from ultralytics import YOLO
+
         model = YOLO(str(model_path))
     reader = init_ocr()
     return model, reader
