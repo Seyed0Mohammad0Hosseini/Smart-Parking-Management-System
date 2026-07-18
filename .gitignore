@@ -9,9 +9,6 @@ db.sqlite3
 media/
 staticfiles/
 
-**/migrations/*.py
-!**/migrations/__init__.py
-
 # Dependency directories
 node_modules/
 jspm_packages/
@@ -64,9 +61,6 @@ htmlcov/
 .coverage
 .coverage.*
 .pytest_cache/
-
-# Migrations cache
-*.pyc
 
 # Python build artifacts
 build/
